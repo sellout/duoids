@@ -87,6 +87,8 @@
 module Control.Duoidal
   ( Duoidal,
     Normal,
+    LaxOrd1,
+    liftLaxLE,
     DuoidalIO (liftIO),
 
     -- * parallel `Applicative` operations
@@ -189,7 +191,7 @@ import "base" Data.Bitraversable qualified as Base
     bisequence,
     bitraverse,
   )
-import "base" Data.Bool (Bool)
+import "base" Data.Bool (Bool (False), (&&))
 import "base" Data.Complex (Complex)
 import "base" Data.Either (Either (Left, Right), either)
 import "base" Data.Eq (Eq)
@@ -197,8 +199,10 @@ import "base" Data.Foldable (Foldable)
 import "base" Data.Foldable qualified as Base (for_, traverse_)
 import "base" Data.Function (const, ($))
 import "base" Data.Functor (Functor, fmap)
+import "base" Data.Functor.Classes (Eq1, liftEq)
 import "base" Data.Functor.Identity (Identity)
 import "base" Data.Kind (Constraint, Type)
+import "base" Data.List (isSubsequenceOf)
 import "base" Data.Maybe (Maybe)
 import "base" Data.Monoid (Dual, Monoid, Sum, mempty)
 import "base" Data.Monoid qualified as Monoid
@@ -214,13 +218,16 @@ import "base" System.IO (IO)
 import "base" Text.Read (Read)
 import "base" Text.Show (Show)
 import "this" Control.Duoidal.Async qualified as Async
-import "this" Data.Duoid (Duoid, pempty, sempty, (>->), (|-|))
+import "this" Data.Duoid (Duoid, LaxOrd, laxLE, pempty, sempty, (>->), (|-|))
 import "this" Data.Duoid qualified as Duoid (Normal)
 import "base" Prelude (error)
 
 -- $setup
 -- >>> :seti -XApplicativeDo
 -- >>> :seti -XQualifiedDo
+-- >>> import "base" Data.Either (Either (Left, Right))
+-- >>> import "base" Data.Eq ((==))
+-- >>> import "base" Data.String (String)
 -- >>> import "duoids" Control.Duoidal qualified as Duoidal
 
 -- | A functor considered under its parallel `Applicative` operations.
@@ -297,6 +304,29 @@ class (Duoidal f) => Normal f
 --   where
 --   -- | This must form an isomorphism with `swapUnit`.
 --   unswapUnit :: f a -> f a
+
+-- | The laxity of a `Duoidal` functor, in the style of `liftEq`: it lifts a
+--   relation on elements to one on structures. Interchange and the unit laws
+--   hold only up to @`liftLaxLE` (`Data.Eq.==`)@, not exactly. With it, a
+--   `Duoidal` functor is a lax duoid in endofunctors, under [Day
+--   convolution](https://ncatlab.org/nlab/show/Day+convolution) (`Parallel`)
+--   and composition (`Sequential`), which form a [duoidal
+--   category](https://ncatlab.org/nlab/show/duoidal+category).
+--
+--   `liftLaxLE` should take preorders to preorders, `fmap` should preserve
+--   it, and `liftA2` and `join` should be monotone in it.
+--
+--   The default is `liftEq`, for functors whose laws hold exactly.
+--
+-- @since 99999
+type LaxOrd1 :: (Type -> Type) -> Constraint
+class (Duoidal f) => LaxOrd1 f where
+  -- | Lifts a relation on elements to one on structures.
+  --
+  -- @since 99999
+  liftLaxLE :: (x -> x -> Bool) -> f x -> f x -> Bool
+  default liftLaxLE :: (Eq1 f) => (x -> x -> Bool) -> f x -> f x -> Bool
+  liftLaxLE = liftEq
 
 -- | The `Parallel` `Applicative` version of `Base.pure`.
 --
@@ -683,6 +713,10 @@ type Commutative :: forall {k}. (k -> Type) -> k -> Type
 newtype Commutative f a = Commutative {getCommutative :: f a}
   deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
 
+-- | @since 99999
+instance (Eq1 f) => Eq1 (Commutative f) where
+  liftEq r (Commutative a) (Commutative b) = liftEq r a b
+
 -- |
 --
 -- @since 0.1.0
@@ -732,6 +766,9 @@ instance (Monad f) => Monad (Sequential (Commutative f)) where
 -- @since 0.1.0
 instance (Monad f) => Normal (Commutative f)
 
+-- | @since 99999
+instance (Eq1 f, Monad f) => LaxOrd1 (Commutative f)
+
 -- `Complex` is a commutative duoidal functor
 
 -- |
@@ -758,6 +795,9 @@ instance Monad (Sequential Complex) where
 --
 -- @since 0.1.0
 instance Normal Complex
+
+-- | @since 99999
+instance LaxOrd1 Complex
 
 -- `Down` is a commutative duoidal functor
 
@@ -786,6 +826,9 @@ instance Monad (Sequential Down) where
 -- @since 0.1.0
 instance Normal Down
 
+-- | @since 99999
+instance LaxOrd1 Down
+
 -- `Dual` is a commutative duoidal functor
 
 -- |
@@ -812,6 +855,11 @@ instance Monad (Sequential Dual) where
 --
 -- @since 0.1.0
 instance Normal Dual
+
+-- | @since 99999
+instance LaxOrd1 Dual where
+  -- @base@ has no @`Eq1` `Monoid.Dual`@.
+  liftLaxLE r (Monoid.Dual a) (Monoid.Dual b) = r a b
 
 -- `Monoid.First` is a commutative duoidal functor
 
@@ -840,6 +888,11 @@ instance Monad (Sequential Monoid.First) where
 -- @since 0.1.0
 instance Normal Monoid.First
 
+-- | @since 99999
+instance LaxOrd1 Monoid.First where
+  -- @base@ has no @`Eq1` `Monoid.First`@.
+  liftLaxLE r (Monoid.First a) (Monoid.First b) = liftEq r a b
+
 -- `Semigroup.First` is a commutative duoidal functor
 
 -- |
@@ -866,6 +919,11 @@ instance Monad (Sequential Semigroup.First) where
 --
 -- @since 0.1.0
 instance Normal Semigroup.First
+
+-- | @since 99999
+instance LaxOrd1 Semigroup.First where
+  -- @base@ has no @`Eq1` `Semigroup.First`@.
+  liftLaxLE r (Semigroup.First a) (Semigroup.First b) = r a b
 
 -- `Identity` is a commutative duoidal functor
 
@@ -894,6 +952,9 @@ instance Monad (Sequential Identity) where
 -- @since 0.1.0
 instance Normal Identity
 
+-- | @since 99999
+instance LaxOrd1 Identity
+
 -- `Monoid.Last` is a commutative duoidal functor
 
 -- |
@@ -920,6 +981,11 @@ instance Monad (Sequential Monoid.Last) where
 --
 -- @since 0.1.0
 instance Normal Monoid.Last
+
+-- | @since 99999
+instance LaxOrd1 Monoid.Last where
+  -- @base@ has no @`Eq1` `Monoid.Last`@.
+  liftLaxLE r (Monoid.Last a) (Monoid.Last b) = liftEq r a b
 
 -- `Semigroup.Last` is a commutative duoidal functor
 
@@ -948,6 +1014,11 @@ instance Monad (Sequential Semigroup.Last) where
 -- @since 0.1.0
 instance Normal Semigroup.Last
 
+-- | @since 99999
+instance LaxOrd1 Semigroup.Last where
+  -- @base@ has no @`Eq1` `Semigroup.Last`@.
+  liftLaxLE r (Semigroup.Last a) (Semigroup.Last b) = r a b
+
 -- `Max` is a commutative duoidal functor
 
 -- |
@@ -974,6 +1045,11 @@ instance Monad (Sequential Max) where
 --
 -- @since 0.1.0
 instance Normal Max
+
+-- | @since 99999
+instance LaxOrd1 Max where
+  -- @base@ has no @`Eq1` `Semigroup.Max`@.
+  liftLaxLE r (Semigroup.Max a) (Semigroup.Max b) = r a b
 
 -- `Maybe` is a commutative duoidal functor
 
@@ -1002,6 +1078,9 @@ instance Monad (Sequential Maybe) where
 -- @since 0.1.0
 instance Normal Maybe
 
+-- | @since 99999
+instance LaxOrd1 Maybe
+
 -- `Min` is a commutative duoidal functor
 
 -- |
@@ -1028,6 +1107,11 @@ instance Monad (Sequential Min) where
 --
 -- @since 0.1.0
 instance Normal Min
+
+-- | @since 99999
+instance LaxOrd1 Min where
+  -- @base@ has no @`Eq1` `Semigroup.Min`@.
+  liftLaxLE r (Semigroup.Min a) (Semigroup.Min b) = r a b
 
 -- `Monoid.Product` is a commutative duoidal functor
 
@@ -1056,6 +1140,11 @@ instance Monad (Sequential Monoid.Product) where
 -- @since 0.1.0
 instance Normal Monoid.Product
 
+-- | @since 99999
+instance LaxOrd1 Monoid.Product where
+  -- @base@ has no @`Eq1` `Monoid.Product`@.
+  liftLaxLE r (Monoid.Product a) (Monoid.Product b) = r a b
+
 -- `Proxy` is a commutative duoidal functor
 
 -- |
@@ -1082,6 +1171,9 @@ instance Monad (Sequential Proxy) where
 --
 -- @since 0.1.0
 instance Normal Proxy
+
+-- | @since 99999
+instance LaxOrd1 Proxy
 
 -- `Solo` is a commutative duoidal functor
 
@@ -1110,6 +1202,9 @@ instance Monad (Sequential Solo) where
 -- @since 0.1.0
 instance Normal Solo
 
+-- | @since 99999
+instance LaxOrd1 Solo
+
 -- `Sum` is a commutative duoidal functor
 
 -- |
@@ -1136,6 +1231,11 @@ instance Monad (Sequential Sum) where
 --
 -- @since 0.1.0
 instance Normal Sum
+
+-- | @since 99999
+instance LaxOrd1 Sum where
+  -- @base@ has no @`Eq1` `Monoid.Sum`@.
+  liftLaxLE r (Monoid.Sum a) (Monoid.Sum b) = r a b
 
 -- reader is a commutative duoidal functor
 
@@ -1201,6 +1301,19 @@ instance Monad (Sequential (Either e)) where
 --
 -- @since 0.0.1
 instance (Semigroup e) => Normal (Either e)
+
+-- | More failure is lower: an error is below its subsequences (the order of
+--   [Higman’s lemma](https://en.wikipedia.org/wiki/Higman%27s_lemma)), since
+--   sequencing stops at the first error. Therefore, interchange can drop some
+--   errors. A `Left` and a `Right` are incomparable, since `join` has to be
+--   monotone, and it can turn a `Right` into any `Left`.
+--
+-- @since 99999
+instance (Eq a) => LaxOrd1 (Either [a]) where
+  liftLaxLE r =
+    either
+      (\e -> either (`isSubsequenceOf` e) $ const False)
+      (either (const False) . r)
 
 -- | `Parallel` `Alternative` for `Either` collects failures unless there is a
 --   success.
@@ -1307,6 +1420,12 @@ instance (Duoid a) => Monad (Sequential ((,) a)) where
 -- @since 0.0.1
 instance (Duoid.Normal a) => Normal ((,) a)
 
+-- | The writee’s order, with the relation on the result.
+--
+-- @since 99999
+instance (LaxOrd a) => LaxOrd1 ((,) a) where
+  liftLaxLE r (a, x) (a', y) = laxLE a a' && r x y
+
 -- |
 --
 -- @since 0.1.0
@@ -1334,6 +1453,12 @@ instance (Duoid a, Duoid b) => Monad (Sequential ((,,) a b)) where
 --
 -- @since 0.1.0
 instance (Duoid.Normal a, Duoid.Normal b) => Normal ((,,) a b)
+
+-- | The writees’ orders, with the relation on the result.
+--
+-- @since 99999
+instance (LaxOrd a, LaxOrd b) => LaxOrd1 ((,,) a b) where
+  liftLaxLE r (a, b, x) (a', b', y) = laxLE a a' && laxLE b b' && r x y
 
 -- |
 --
@@ -1371,3 +1496,10 @@ instance (Duoid a, Duoid b, Duoid c) => Monad (Sequential ((,,,) a b c)) where
 instance
   (Duoid.Normal a, Duoid.Normal b, Duoid.Normal c) =>
   Normal ((,,,) a b c)
+
+-- | The writees’ orders, with the relation on the result.
+--
+-- @since 99999
+instance (LaxOrd a, LaxOrd b, LaxOrd c) => LaxOrd1 ((,,,) a b c) where
+  liftLaxLE r (a, b, c, x) (a', b', c', y) =
+    laxLE a a' && laxLE b b' && laxLE c c' && r x y

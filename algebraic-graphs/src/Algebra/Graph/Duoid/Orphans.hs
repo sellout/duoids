@@ -35,7 +35,7 @@ import safe "base" Data.Semigroup
     stimesMonoid,
     (<>),
   )
-import safe "duoids" Data.Duoid (Par, Seq)
+import safe "duoids" Data.Duoid (LaxOrd, Par, Seq)
 import safe "duoids" Data.Duoid qualified as Duoid (Normal)
 import safe "this" Algebra.Graph.Duoid
   ( parEmptyGraph,
@@ -77,6 +77,11 @@ instance Monoid (Seq AdjacencyIntMap) where
 -- @since 0.0.1
 instance Duoid.Normal AdjacencyIntMap
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance LaxOrd AdjacencyIntMap
+
 -- unlabeled adjacency map
 
 -- |
@@ -109,6 +114,11 @@ instance (Ord a) => Monoid (Seq (Unlabeled.AdjacencyMap a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Unlabeled.AdjacencyMap a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Unlabeled.AdjacencyMap a)
 
 -- relation
 
@@ -143,6 +153,11 @@ instance (Ord a) => Monoid (Seq (Relation a)) where
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Relation a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Relation a)
+
 -- symmetric relation
 
 -- |
@@ -175,6 +190,11 @@ instance (Ord a) => Monoid (Seq (Symmetric.Relation a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Symmetric.Relation a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Symmetric.Relation a)
 
 -- unlabeled graph
 
@@ -209,6 +229,11 @@ instance Monoid (Seq (Unlabeled.Graph a)) where
 -- @since 0.0.1
 instance Duoid.Normal (Unlabeled.Graph a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Unlabeled.Graph a)
+
 -- transitive relation
 
 -- |
@@ -241,6 +266,11 @@ instance (Ord a) => Monoid (Seq (TransitiveRelation a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (TransitiveRelation a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (TransitiveRelation a)
 
 -- reflexive relation
 
@@ -275,6 +305,11 @@ instance (Ord a) => Monoid (Seq (ReflexiveRelation a)) where
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (ReflexiveRelation a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (ReflexiveRelation a)
+
 -- preorder relation
 
 -- |
@@ -308,6 +343,11 @@ instance (Ord a) => Monoid (Seq (PreorderRelation a)) where
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (PreorderRelation a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (PreorderRelation a)
+
 -- todo
 
 -- |
@@ -340,6 +380,11 @@ instance (Ord a) => Monoid (Seq (Todo a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Todo a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Todo a)
 
 -- labeled adjacency map
 
@@ -377,6 +422,11 @@ instance (Dioid e, Eq e, Ord a) => Monoid (Seq (Labeled.AdjacencyMap e a)) where
 -- @since 0.0.1
 instance (Dioid e, Eq e, Ord a) => Duoid.Normal (Labeled.AdjacencyMap e a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Dioid e, Eq e, Ord a) => LaxOrd (Labeled.AdjacencyMap e a)
+
 -- labeled graph
 
 -- |
@@ -409,3 +459,8 @@ instance (Dioid e) => Monoid (Seq (Labeled.Graph e a)) where
 --
 -- @since 0.0.1
 instance (Dioid e) => Duoid.Normal (Labeled.Graph e a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Dioid e, Eq e, Ord a) => LaxOrd (Labeled.Graph e a)
