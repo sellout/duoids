@@ -202,7 +202,6 @@ import "base" Data.Functor (Functor, fmap)
 import "base" Data.Functor.Classes (Eq1, liftEq)
 import "base" Data.Functor.Identity (Identity)
 import "base" Data.Kind (Constraint, Type)
-import "base" Data.List (isSubsequenceOf)
 import "base" Data.Maybe (Maybe)
 import "base" Data.Monoid (Dual, Monoid, Sum, mempty)
 import "base" Data.Monoid qualified as Monoid
@@ -220,6 +219,7 @@ import "base" Text.Show (Show)
 import "this" Control.Duoidal.Async qualified as Async
 import "this" Data.Duoid (Duoid, LaxOrd, laxLE, pempty, sempty, (>->), (|-|))
 import "this" Data.Duoid qualified as Duoid (Normal)
+import "this" Data.Semigroup.Higman qualified as Higman
 import "base" Prelude (error)
 
 -- $setup
@@ -227,6 +227,8 @@ import "base" Prelude (error)
 -- >>> :seti -XQualifiedDo
 -- >>> import "base" Data.Either (Either (Left, Right))
 -- >>> import "base" Data.Eq ((==))
+-- >>> import "base" Data.Int (Int)
+-- >>> import "base" Data.Semigroup (Max (Max))
 -- >>> import "base" Data.String (String)
 -- >>> import "duoids" Control.Duoidal qualified as Duoidal
 
@@ -1302,17 +1304,16 @@ instance Monad (Sequential (Either e)) where
 -- @since 0.0.1
 instance (Semigroup e) => Normal (Either e)
 
--- | More failure is lower: an error is below its subsequences (the order of
---   [Higman’s lemma](https://en.wikipedia.org/wiki/Higman%27s_lemma)), since
+-- | More failure is lower: an error is below what `Higman.divides` it, since
 --   sequencing stops at the first error. Therefore, interchange can drop some
 --   errors. A `Left` and a `Right` are incomparable, since `join` has to be
 --   monotone, and it can turn a `Right` into any `Left`.
 --
 -- @since 99999
-instance (Eq a) => LaxOrd1 (Either [a]) where
+instance (Higman.PreOrd e) => LaxOrd1 (Either e) where
   liftLaxLE r =
     either
-      (\e -> either (`isSubsequenceOf` e) $ const False)
+      (\e -> either (`Higman.divides` e) $ const False)
       (either (const False) . r)
 
 -- | `Parallel` `Alternative` for `Either` collects failures unless there is a

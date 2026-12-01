@@ -36,6 +36,7 @@ import safe "base" Data.Monoid (Any)
 import safe "base" Data.Word (Word8)
 import safe "base" System.IO (IO)
 import safe "duoids-hedgehog" Test.Duoid qualified as Duoid
+import safe "duoids-hedgehog" Test.Semigroup.Higman qualified as Higman
 import "hedgehog" Hedgehog qualified
 import "hedgehog" Hedgehog.Gen qualified as Gen
 import safe "hedgehog" Hedgehog.Main qualified as Hedgehog
@@ -56,7 +57,7 @@ genGraph genA =
 genAs :: (Class.Graph g) => Hedgehog.Gen (Class.Vertex g) -> Hedgehog.Gen g
 genAs = fmap (foldg Class.empty Class.vertex Class.overlay Class.connect) . genGraph
 
--- | Checks the duoid laws for graphs.
+-- | Checks the duoid and `Data.Semigroup.Higman.PreOrd` laws for graphs.
 --
 -- @since 0.0.1
 main :: IO ()
@@ -85,5 +86,18 @@ main =
         Duoid.validateNormal @(Labelled.AdjacencyMap Any Word8) . genAs $
           Gen.word8 Range.linearBounded,
         Duoid.validateNormal @(Labelled.Graph Any Word8) . genAs $
-          Gen.word8 Range.linearBounded
+          Gen.word8 Range.linearBounded,
+        -- Few vertices, so that random graphs are often subgraphs of each other.
+        Higman.validate @(Graph Word8) . genGraph . Gen.word8 $ Range.constant 0 2,
+        Higman.validate @AdjacencyIntMap . genAs . Gen.int $ Range.constant 0 2,
+        Higman.validate @(AdjacencyMap Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Higman.validate @(Relation Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Higman.validate @(Symmetric.Relation Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Higman.validate @(Labelled.AdjacencyMap Any Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Higman.validate @(Labelled.Graph Any Word8) . genAs . Gen.word8 $
+          Range.constant 0 2
       ]

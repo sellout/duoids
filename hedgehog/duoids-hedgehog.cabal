@@ -164,6 +164,7 @@ library
   exposed-modules:
     Test.Duoid
     Test.Duoidal
+    Test.Semigroup.Higman
 
 test-suite laws
   import: defaults
