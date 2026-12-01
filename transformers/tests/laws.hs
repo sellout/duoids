@@ -10,18 +10,15 @@ where
 
 import safe "base" Control.Applicative ((<*>))
 import safe "base" Control.Category ((.))
-import safe "base" Data.Bool (Bool (False, True), (&&))
-import safe "base" Data.Either (Either (Left, Right))
-import safe "base" Data.Eq (Eq, (==))
-import safe "base" Data.Function (flip, ($))
+import safe "base" Data.Either (Either)
+import safe "base" Data.Function (($))
 import safe "base" Data.Functor (fmap, (<$>))
-import safe "base" Data.Functor.Classes (liftEq2)
-import safe "base" Data.List (isInfixOf)
-import safe "base" Data.Ord ((<=))
 import safe "base" Data.String (String)
 import safe "base" Numeric.Natural (Natural)
 import safe "base" System.IO (IO)
+import safe "duoidal-transformers" Control.Duoidal.Trans.Class (lift)
 import safe "duoidal-transformers" Control.Duoidal.Trans.Orphans ()
+import safe "duoids" Control.Duoidal (Duoidal)
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
 import "hedgehog" Hedgehog qualified
 import "hedgehog" Hedgehog.Gen qualified as Gen
@@ -43,26 +40,20 @@ genEither = Gen.either_ genString
 genExceptT :: Hedgehog.Gen a -> Hedgehog.Gen (ExceptT String (Either String) a)
 genExceptT = fmap ExceptT . genEither . genEither
 
+-- | The output is only 0 or 1, so that three random outputs are often in
+--   order, as `Duoidal.validateNormal`’s transitivity check needs.
 genWriterT :: Hedgehog.Gen a -> Hedgehog.Gen (WriterT Natural (Either String) a)
 genWriterT genA =
   fmap WriterT . genEither $
-    (,) <$> genA <*> Gen.integral (Range.linear 0 100)
+    (,) <$> genA <*> Gen.integral (Range.constant 0 1)
 
--- | Interchange can drop errors, and an outer error can mask an inner one, so
---   the right side may fail less than the left: in an earlier layer’s place,
---   or with fewer errors in the same layer.
-relExceptT ::
-  (Eq x) =>
-  ExceptT String (Either String) x ->
-  ExceptT String (Either String) x ->
-  Bool
-relExceptT (ExceptT lhs) (ExceptT rhs) =
-  case (lhs, rhs) of
-    (Left e, Left e') -> e' `isInfixOf` e
-    (Left _, Right (Left _)) -> True
-    (Right (Left e), Right (Left e')) -> e' `isInfixOf` e
-    (Right (Right x), Right (Right y)) -> x == y
-    _ -> False
+-- | `lift`, specialized to `ExceptT`.
+liftExceptT :: (Duoidal f) => f a -> ExceptT String f a
+liftExceptT = lift
+
+-- | `lift`, specialized to `WriterT`.
+liftWriterT :: (Duoidal f) => f a -> WriterT Natural f a
+liftWriterT = lift
 
 -- | Checks the laws for transformers’ instances.
 --
@@ -72,16 +63,8 @@ main =
   Hedgehog.defaultMain $
     fmap
       Hedgehog.checkParallel
-      [ Duoidal.validateNormal relExceptT genExceptT,
-        -- The underlying `Either` can drop errors, and output is ordered as
-        -- the `(,) Natural` writer’s.
-        Duoidal.validateNormal
-          ( \(WriterT a) (WriterT b) ->
-              liftEq2
-                (flip isInfixOf)
-                (\(x, w) (y, w') -> x == y && w <= w')
-                a
-                b
-          )
-          genWriterT
+      [ Duoidal.validateNormal genExceptT,
+        Duoidal.validateNormal genWriterT,
+        Duoidal.validateEmbedding liftExceptT genEither,
+        Duoidal.validateEmbedding liftWriterT genEither
       ]

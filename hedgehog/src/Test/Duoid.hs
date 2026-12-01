@@ -6,14 +6,16 @@
 -- License: AGPL-3.0-only WITH Universal-FOSS-exception-1.0 OR LicenseRef-proprietary
 module Test.Duoid
   ( validate,
+    validateWith,
     validateNormal,
+    validateNormalWith,
   )
 where
 
 import safe "base" Control.Applicative (pure, (<*>))
 import safe "base" Control.Category (id, (.))
 import safe "base" Control.Monad ((=<<))
-import safe "base" Data.Bool (Bool)
+import safe "base" Data.Bool (Bool, not, (&&), (||))
 import safe "base" Data.Eq (Eq, (==))
 import safe "base" Data.Foldable (elem)
 import safe "base" Data.Function (($))
@@ -23,7 +25,15 @@ import safe "base" Data.Semigroup ((<>))
 import safe "base" Data.String (String, fromString)
 import safe "base" Data.Typeable (Typeable, showsTypeRep, typeRep)
 import safe "base" Text.Show (Show)
-import safe "duoids" Data.Duoid (Duoid, pempty, sempty, (>->), (|-|))
+import safe "duoids" Data.Duoid
+  ( Duoid,
+    LaxOrd,
+    laxLE,
+    pempty,
+    sempty,
+    (>->),
+    (|-|),
+  )
 import safe "duoids" Data.Duoid qualified as Duoid (Normal)
 import safe "duoids" Data.Duoid.Laws
   ( Law (Law),
@@ -125,30 +135,95 @@ nonNormalDuoidProperties laws genA =
   ]
 {-# INLINEABLE nonNormalDuoidProperties #-}
 
--- | A property group that checks the `Duoid` laws for a type.
+-- | The `LaxOrd` laws. Inputs are built with `|-|`, so that it holds under the
+--   default order, because random would rarely hold.
+laxOrdProperties ::
+  (LaxOrd a, Show a) =>
+  Hedgehog.Gen a ->
+  [(Hedgehog.PropertyName, Hedgehog.Property)]
+laxOrdProperties genA =
+  let above x = (x |-|) <$> genA
+      monotone op = Hedgehog.property do
+        x <- Hedgehog.forAll genA
+        x' <- Hedgehog.forAll $ above x
+        y <- Hedgehog.forAll genA
+        y' <- Hedgehog.forAll $ above y
+        Hedgehog.assert $
+          not (laxLE x x' && laxLE y y') || laxLE (op x y) (op x' y')
+   in [ ( "LaxOrd reflexivity",
+          Hedgehog.property $
+            Hedgehog.assert . (\x -> laxLE x x) =<< Hedgehog.forAll genA
+        ),
+        ( "LaxOrd transitivity",
+          Hedgehog.property do
+            x <- Hedgehog.forAll genA
+            y <- Hedgehog.forAll $ above x
+            z <- Hedgehog.forAll $ above y
+            Hedgehog.assert $ not (laxLE x y && laxLE y z) || laxLE x z
+        ),
+        ("Par monotonicity", monotone (|-|)),
+        ("Seq monotonicity", monotone (>->))
+      ]
+{-# INLINEABLE laxOrdProperties #-}
+
+withProperties ::
+  [(Hedgehog.PropertyName, Hedgehog.Property)] ->
+  Hedgehog.Group ->
+  Hedgehog.Group
+withProperties props (Hedgehog.Group name props') =
+  Hedgehog.Group name $ props' <> props
+
+-- | A property group that checks the `Duoid` laws for a type, up to its
+--   `LaxOrd`, and the `LaxOrd` laws.
 --
 -- @since 0.0.1
 validate ::
+  forall a.
+  (LaxOrd a, Eq a, Show a, Typeable a) =>
+  Hedgehog.Gen a ->
+  Hedgehog.Group
+validate genA = withProperties (laxOrdProperties genA) $ validateWith laxLE genA
+{-# INLINEABLE validate #-}
+
+-- | `validate` up to a given order, for a type without a `LaxOrd`. It doesn’t
+--   check the order’s own laws, which need more than the relation.
+--
+-- @since 99999
+validateWith ::
   forall a.
   (Duoid a, Eq a, Show a, Typeable a) =>
   (a -> a -> Bool) ->
   Hedgehog.Gen a ->
   Hedgehog.Group
-validate fn genA =
+validateWith fn genA =
   Hedgehog.Group (Hedgehog.GroupName $ "Duoid " <> showType genA) $
     nonNormalProperties (Duoid.getLaws fn) genA
-{-# INLINEABLE validate #-}
+{-# INLINEABLE validateWith #-}
 
--- | A property group that checks the `Duoid.Normal` laws for a type.
+-- | A property group that checks the `Duoid.Normal` laws for a type, up to its
+--   `LaxOrd`, and the `LaxOrd` laws.
 --
 -- @since 0.0.1
 validateNormal ::
+  forall a.
+  (Duoid.Normal a, LaxOrd a, Eq a, Show a, Typeable a) =>
+  Hedgehog.Gen a ->
+  Hedgehog.Group
+validateNormal genA =
+  withProperties (laxOrdProperties genA) $ validateNormalWith laxLE genA
+{-# INLINEABLE validateNormal #-}
+
+-- | `validateNormal` up to a given order, for a type without a `LaxOrd`. It
+--   doesn’t check the order’s own laws, which need more than the relation.
+--
+-- @since 99999
+validateNormalWith ::
   forall a.
   (Duoid.Normal a, Eq a, Show a, Typeable a) =>
   (a -> a -> Bool) ->
   Hedgehog.Gen a ->
   Hedgehog.Group
-validateNormal fn genA =
+validateNormalWith fn genA =
   let laws = Duoid.getNormalLaws fn
    in Hedgehog.Group
         (Hedgehog.GroupName $ "Duoid.Normal " <> showType (Proxy :: Proxy a))
@@ -156,4 +231,4 @@ validateNormal fn genA =
             propertyFromLaw (unswapUnit laws) $ pure ()
           )
           : nonNormalProperties (duoidLaws laws) genA
-{-# INLINEABLE validateNormal #-}
+{-# INLINEABLE validateNormalWith #-}
