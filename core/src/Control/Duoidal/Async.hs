@@ -128,7 +128,7 @@ instance Exception AsyncCancelled where
   toException = asyncExceptionToException
 
 -- | Run two @IO@ actions concurrently, and return the first to
--- finish.  The loser of the race is 'cancel'led.
+--   finish.  The loser of the race is canceled.
 --
 -- > race left right =
 -- >   withAsync left $ \a ->
