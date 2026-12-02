@@ -123,6 +123,8 @@ module Control.Duoidal
     (=<<),
     (<=<),
     join,
+    fail,
+    mfix,
     ap,
     (<<>>),
     return,
@@ -148,7 +150,9 @@ module Control.Duoidal
     normalPure,
     sequentialAp,
     sequentialBind,
+    sequentialFail,
     sequentialLiftA2,
+    sequentialMfix,
     sequentialPure,
 
     -- * duoids from commutative `Monad`s
@@ -187,6 +191,10 @@ import "base" Control.Monad qualified as Base
     (>=>),
     (>>=),
   )
+import "base" Control.Monad.Fail (MonadFail)
+import "base" Control.Monad.Fail qualified as Base (fail)
+import "base" Control.Monad.Fix (MonadFix)
+import "base" Control.Monad.Fix qualified as Base (mfix)
 import "base" Data.Bifunctor (bimap, first)
 import "base" Data.Bitraversable (Bitraversable)
 import "base" Data.Bitraversable qualified as Base
@@ -209,9 +217,10 @@ import "base" Data.Maybe (Maybe)
 import "base" Data.Monoid (Ap (Ap), Dual, Monoid, Sum, getAp, mempty)
 import "base" Data.Monoid qualified as Monoid
 import "base" Data.Ord (Down, Ord)
-import "base" Data.Proxy (Proxy)
+import "base" Data.Proxy (Proxy (Proxy))
 import "base" Data.Semigroup (Max, Min, Semigroup, stimes, stimesMonoid, (<>))
 import "base" Data.Semigroup qualified as Semigroup
+import "base" Data.String (String)
 import "base" Data.Traversable (Traversable)
 import "base" Data.Traversable qualified as Base (for, traverse)
 import "base" Data.Tuple (Solo)
@@ -600,6 +609,18 @@ when' b = getSequential . Base.when b . Sequential
 join :: (Duoidal f) => f (f a) -> f a
 join = getSequential . Base.join . Sequential . fmap Sequential
 
+-- | The `Sequential` `MonadFail` version of `Base.fail`.
+--
+-- @since 99999
+fail :: (MonadFail (Sequential f)) => String -> f a
+fail = getSequential . Base.fail
+
+-- | The `Sequential` `MonadFix` version of `Base.mfix`.
+--
+-- @since 99999
+mfix :: (MonadFix (Sequential f)) => (a -> f a) -> f a
+mfix f = getSequential . Base.mfix $ Sequential . f
+
 -- | The `Sequential` `Monad` version of `Base.>>=`.
 --
 -- @since 0.0.1
@@ -689,6 +710,19 @@ sequentialBind ::
   (Monad f) => Sequential f a -> (a -> Sequential f b) -> Sequential f b
 sequentialBind (Sequential a) f = Sequential $ a Base.>>= (getSequential . f)
 
+-- | `Base.fail` for a `Sequential` `MonadFail`, from the underlying
+--   `MonadFail`.
+--
+-- @since 99999
+sequentialFail :: (MonadFail f) => String -> Sequential f a
+sequentialFail = Sequential . Base.fail
+
+-- | `Base.mfix` for a `Sequential` `MonadFix`, from the underlying `MonadFix`.
+--
+-- @since 99999
+sequentialMfix :: (MonadFix f) => (a -> Sequential f a) -> Sequential f a
+sequentialMfix f = Sequential . Base.mfix $ getSequential . f
+
 -- INSTANCES
 
 -- | Commutative `Monad`s form a duoid with themselves.
@@ -745,6 +779,14 @@ instance (Monad f) => Applicative (Commutative f) where
 instance (Monad f) => Monad (Commutative f) where
   Commutative a >>= f = Commutative $ a Base.>>= (getCommutative . f)
 
+-- | @since 99999
+instance (MonadFail f) => MonadFail (Commutative f) where
+  fail = Commutative . Base.fail
+
+-- | @since 99999
+instance (MonadFix f) => MonadFix (Commutative f) where
+  mfix f = Commutative . Base.mfix $ getCommutative . f
+
 -- | `Base.<*>` for a `Parallel` `Applicative`, from an underlying commutative
 --   `Monad`.
 --
@@ -776,6 +818,14 @@ instance (Monad f) => Applicative (Sequential (Commutative f)) where
 instance (Monad f) => Monad (Sequential (Commutative f)) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance (MonadFix f) => MonadFix (Sequential (Commutative f)) where
+  mfix = sequentialMfix
+
+-- | @since 99999
+instance (MonadFail f) => MonadFail (Sequential (Commutative f)) where
+  fail = sequentialFail
+
 -- |
 --
 -- @since 0.1.0
@@ -805,6 +855,10 @@ instance Applicative (Sequential Complex) where
 -- @since 0.1.0
 instance Monad (Sequential Complex) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential Complex) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -836,6 +890,10 @@ instance Applicative (Sequential Down) where
 instance Monad (Sequential Down) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential Down) where
+  mfix = sequentialMfix
+
 -- |
 --
 -- @since 0.1.0
@@ -865,6 +923,10 @@ instance Applicative (Sequential Dual) where
 -- @since 0.1.0
 instance Monad (Sequential Dual) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential Dual) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -898,6 +960,10 @@ instance Applicative (Sequential Monoid.First) where
 instance Monad (Sequential Monoid.First) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential Monoid.First) where
+  mfix = sequentialMfix
+
 -- |
 --
 -- @since 0.1.0
@@ -929,6 +995,10 @@ instance Applicative (Sequential Semigroup.First) where
 -- @since 0.1.0
 instance Monad (Sequential Semigroup.First) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential Semigroup.First) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -962,6 +1032,10 @@ instance Applicative (Sequential Identity) where
 instance Monad (Sequential Identity) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential Identity) where
+  mfix = sequentialMfix
+
 -- |
 --
 -- @since 0.1.0
@@ -991,6 +1065,10 @@ instance Applicative (Sequential Monoid.Last) where
 -- @since 0.1.0
 instance Monad (Sequential Monoid.Last) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential Monoid.Last) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -1024,6 +1102,10 @@ instance Applicative (Sequential Semigroup.Last) where
 instance Monad (Sequential Semigroup.Last) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential Semigroup.Last) where
+  mfix = sequentialMfix
+
 -- |
 --
 -- @since 0.1.0
@@ -1055,6 +1137,10 @@ instance Applicative (Sequential Max) where
 -- @since 0.1.0
 instance Monad (Sequential Max) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential Max) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -1088,6 +1174,14 @@ instance Applicative (Sequential Maybe) where
 instance Monad (Sequential Maybe) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential Maybe) where
+  mfix = sequentialMfix
+
+-- | @since 99999
+instance MonadFail (Sequential Maybe) where
+  fail = sequentialFail
+
 -- |
 --
 -- @since 0.1.0
@@ -1117,6 +1211,10 @@ instance Applicative (Sequential Min) where
 -- @since 0.1.0
 instance Monad (Sequential Min) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential Min) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -1150,6 +1248,10 @@ instance Applicative (Sequential Monoid.Product) where
 instance Monad (Sequential Monoid.Product) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential Monoid.Product) where
+  mfix = sequentialMfix
+
 -- |
 --
 -- @since 0.1.0
@@ -1182,6 +1284,19 @@ instance Applicative (Sequential Proxy) where
 instance Monad (Sequential Proxy) where
   (>>=) = sequentialBind
 
+-- | @base@ has no @`MonadFix` `Proxy`@, but there is nothing to tie.
+--
+-- @since 99999
+instance MonadFix (Sequential Proxy) where
+  mfix _ = Sequential Proxy
+
+-- | @base@ has no @`MonadFail` `Proxy`@, but `Proxy` is its own failure, as
+--   it’s its own `Control.Applicative.empty`.
+--
+-- @since 99999
+instance MonadFail (Sequential Proxy) where
+  fail _ = Sequential Proxy
+
 -- |
 --
 -- @since 0.1.0
@@ -1212,6 +1327,10 @@ instance Applicative (Sequential Solo) where
 instance Monad (Sequential Solo) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential Solo) where
+  mfix = sequentialMfix
+
 -- |
 --
 -- @since 0.1.0
@@ -1241,6 +1360,10 @@ instance Applicative (Sequential Sum) where
 -- @since 0.1.0
 instance Monad (Sequential Sum) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential Sum) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -1273,6 +1396,10 @@ instance Applicative (Sequential ((->) r)) where
 -- @since 0.1.0
 instance Monad (Sequential ((->) r)) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential ((->) r)) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -1311,6 +1438,10 @@ instance Applicative (Sequential (Either e)) where
 -- @since 0.0.1
 instance Monad (Sequential (Either e)) where
   (>>=) = sequentialBind
+
+-- | @since 99999
+instance MonadFix (Sequential (Either e)) where
+  mfix = sequentialMfix
 
 -- |
 --
@@ -1376,6 +1507,14 @@ instance Applicative (Sequential IO) where
 instance Monad (Sequential IO) where
   (>>=) = sequentialBind
 
+-- | @since 99999
+instance MonadFix (Sequential IO) where
+  mfix = sequentialMfix
+
+-- | @since 99999
+instance MonadFail (Sequential IO) where
+  fail = sequentialFail
+
 -- |
 --
 -- @since 0.0.1
@@ -1412,6 +1551,14 @@ instance (Duoidal f) => Applicative (Sequential (Ap f)) where
 -- | @since 99999
 instance (Duoidal f) => Monad (Sequential (Ap f)) where
   Sequential (Ap a) >>= k = Sequential . Ap $ a >>= getAp . getSequential . k
+
+-- | @since 99999
+instance (Duoidal f, MonadFail (Sequential f)) => MonadFail (Sequential (Ap f)) where
+  fail = Sequential . Ap . fail
+
+-- | @since 99999
+instance (Duoidal f, MonadFix (Sequential f)) => MonadFix (Sequential (Ap f)) where
+  mfix f = Sequential . Ap . mfix $ getAp . getSequential . f
 
 -- | @since 99999
 instance (Normal f) => Normal (Ap f)
@@ -1484,6 +1631,16 @@ instance (Duoid a) => Monad (Sequential ((,) a)) where
   Sequential (u, a) >>= k =
     case k a of Sequential (v, b) -> Sequential (u >-> v, b)
 
+-- |
+-- >>> import "base" Data.List (take)
+-- >>> import "base" Numeric.Natural (Natural)
+-- >>> mfix (\xs -> (1 :: Natural, 0 : take 2 xs))
+-- (1,[0,0,0])
+--
+-- @since 99999
+instance (Duoid a) => MonadFix (Sequential ((,) a)) where
+  mfix f = let p@(Sequential (_, x)) = f x in p
+
 -- | A writer is a `Normal` `Duoidal` functor when the writee is a
 --   `Duoid.Normal` `Duoid`.
 --
@@ -1517,6 +1674,10 @@ instance (Duoid a, Duoid b) => Applicative (Sequential ((,,) a b)) where
 instance (Duoid a, Duoid b) => Monad (Sequential ((,,) a b)) where
   Sequential (u, v, a) >>= k =
     case k a of Sequential (u', v', b) -> Sequential (u >-> u', v >-> v', b)
+
+-- | @since 99999
+instance (Duoid a, Duoid b) => MonadFix (Sequential ((,,) a b)) where
+  mfix f = let p@(Sequential (_, _, x)) = f x in p
 
 -- | A writer is a `Normal` `Duoidal` functor when the writee is a
 --   `Duoid.Normal` `Duoid`.
@@ -1558,6 +1719,10 @@ instance (Duoid a, Duoid b, Duoid c) => Monad (Sequential ((,,,) a b c)) where
   Sequential (u, v, w, a) >>= k =
     case k a of
       Sequential (u', v', w', b) -> Sequential (u >-> u', v >-> v', w >-> w', b)
+
+-- | @since 99999
+instance (Duoid a, Duoid b, Duoid c) => MonadFix (Sequential ((,,,) a b c)) where
+  mfix f = let p@(Sequential (_, _, _, x)) = f x in p
 
 -- | A writer is a `Normal` `Duoidal` functor when the writee is a
 --   `Duoid.Normal` `Duoid`.

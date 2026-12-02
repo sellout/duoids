@@ -10,13 +10,17 @@ module Control.Duoidal.Trans.Orphans () where
 
 import "base" Control.Applicative (Applicative)
 import "base" Control.Applicative qualified as Base (liftA2, pure, (<*>))
-import "base" Control.Category ((.))
+import "base" Control.Category (id, (.))
 import "base" Control.Monad (Monad)
 import "base" Control.Monad qualified as Base (ap, (>>=))
+import "base" Control.Monad.Fail (MonadFail)
+import "base" Control.Monad.Fail qualified as Base (fail)
+import "base" Control.Monad.Fix (MonadFix)
+import "base" Control.Monad.Fix qualified as Base (mfix)
 import "base" Data.Bool (not, (&&), (||))
 import "base" Data.Either (Either (Left), either, isLeft)
 import "base" Data.Foldable (Foldable, all, null)
-import "base" Data.Function (($))
+import "base" Data.Function (const, ($))
 import "base" Data.Functor (fmap)
 import "base" Data.Functor.Compose (Compose (Compose), getCompose)
 import "base" Data.Semigroup (Semigroup)
@@ -42,6 +46,7 @@ import "transformers" Control.Monad.Trans.Except (ExceptT (ExceptT), runExceptT)
 import "transformers" Control.Monad.Trans.Writer (WriterT (WriterT), runWriterT)
 import "this" Control.Duoidal.Trans.Class (DuoidalTrans, lift)
 import "this" Control.Duoidal.Trans.Class qualified as Duoidal (NormalTrans)
+import "base" Prelude (errorWithoutStackTrace)
 
 -- $setup
 -- >>> import "base" Data.Either (Either (Left, Right))
@@ -80,6 +85,33 @@ instance (Semigroup e, Duoidal m) => Monad (Sequential (ExceptT e m)) where
   (Sequential (ExceptT m)) >>= k =
     Sequential . ExceptT $
       either (return . Left) (runExceptT . getSequential . k) =<< m
+
+-- | @since 99999
+instance
+  (Semigroup e, MonadFail (Sequential m), Duoidal m) =>
+  MonadFail (Sequential (ExceptT e m))
+  where
+  fail = Sequential . ExceptT . Duoidal.fail
+
+-- | As with transformers’ @`MonadFix` (`ExceptT` e m)@, using the result of
+--   an action that throws is an error.
+--
+-- @since 99999
+instance
+  (Semigroup e, MonadFix (Sequential m), Duoidal m) =>
+  MonadFix (Sequential (ExceptT e m))
+  where
+  mfix f =
+    Sequential . ExceptT . Duoidal.mfix $
+      runExceptT
+        . getSequential
+        . f
+        . either
+          ( const $
+              errorWithoutStackTrace
+                "mfix (ExceptT): inner computation returned Left value"
+          )
+          id
 
 -- |
 --
@@ -152,6 +184,22 @@ instance (Duoid w, Duoidal m) => Monad (Sequential (WriterT w m)) where
     ~(a, w) <- m
     ~(b, w') <- runWriterT . getSequential $ k a
     return (b, w >-> w')
+
+-- | @since 99999
+instance
+  (Duoid w, MonadFail (Sequential m), Duoidal m) =>
+  MonadFail (Sequential (WriterT w m))
+  where
+  fail = Sequential . WriterT . Duoidal.fail
+
+-- | @since 99999
+instance
+  (Duoid w, MonadFix (Sequential m), Duoidal m) =>
+  MonadFix (Sequential (WriterT w m))
+  where
+  mfix f =
+    Sequential . WriterT . Duoidal.mfix $
+      \ ~(a, _) -> runWriterT . getSequential $ f a
 
 -- |
 --
