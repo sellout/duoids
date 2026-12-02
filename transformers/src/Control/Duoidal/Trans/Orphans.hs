@@ -52,6 +52,7 @@ import "base" Prelude (errorWithoutStackTrace)
 -- >>> import "base" Data.Either (Either (Left, Right))
 -- >>> import "base" Data.Eq ((==))
 -- >>> import "base" Data.String (String)
+-- >>> import "base" Numeric.Natural (Natural)
 -- >>> import "duoids" Control.Duoidal (liftLaxLE)
 -- >>> import "transformers" Control.Monad.Trans.Except (ExceptT (ExceptT))
 
@@ -128,28 +129,29 @@ instance (Semigroup e) => DuoidalTrans (ExceptT e) where
 -- |
 --
 -- @since 0.0.1
-instance (Semigroup e, Duoidal m) => Duoidal.Normal (ExceptT e m)
+instance (Semigroup e, Duoidal.Normal m) => Duoidal.Normal (ExceptT e m)
 
 -- |
 --
 -- @since 0.0.1
 instance (Semigroup e) => Duoidal.NormalTrans (ExceptT e)
 
--- | The underlying functor’s order, with `Either`’s order on its results,
---   plus one more case: a failure of the underlying functor (an action with no
---   results) is below a thrown exception (one whose results are all
---   exceptions).
---
---   Interchange needs that case. Sequencing stops at an exception, so one side
---   of interchange can skip an underlying failure that the other side runs in
---   parallel. A failure isn’t below a success, though, since that would break
---   the monotonicity of `Control.Duoidal.join`.
+-- | The underlying functor’s order, with `Either`’s order on its results, plus
+--   one more case: @`liftLaxLE` r x y@ is also `Data.Bool.True` when every
+--   result in @y@ is a failure and every result in @x@ is below every result in
+--   @y@ (which implies that every result in @x@ is also a failure).
 --
 -- >>> let failure = ExceptT (Left "m") :: ExceptT String (Either String) ()
 -- >>> let thrown = ExceptT (Right (Left "e")) :: ExceptT String (Either String) ()
 -- >>> liftLaxLE (==) failure thrown
 -- True
 -- >>> liftLaxLE (==) thrown failure
+-- False
+-- >>> let more = ExceptT (1, Left "ab") :: ExceptT String ((,) Natural) ()
+-- >>> let less = ExceptT (0, Left "b") :: ExceptT String ((,) Natural) ()
+-- >>> liftLaxLE (==) more less
+-- True
+-- >>> liftLaxLE (==) less more
 -- False
 --
 -- @since 99999
@@ -158,7 +160,8 @@ instance
   LaxOrd1 (ExceptT e m)
   where
   liftLaxLE r (ExceptT x) (ExceptT y) =
-    liftLaxLE (liftLaxLE r) x y || null x && not (null y) && all isLeft y
+    liftLaxLE (liftLaxLE r) x y
+      || not (null y) && all isLeft y && all (\a -> all (liftLaxLE r a) y) x
 
 -- |
 --

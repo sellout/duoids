@@ -34,6 +34,7 @@ import safe "base" System.IO (IO)
 import safe "duoids" Control.Duoidal qualified as Duoidal
   ( Commutative (Commutative),
   )
+import safe "duoids" Data.Duoid (Comm (Comm))
 import safe "duoids-hedgehog" Test.Duoid qualified as Duoid
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
 import safe "duoids-hedgehog" Test.Semigroup.Higman qualified as Higman
@@ -93,6 +94,20 @@ genWriter3 genA = (,,) <$> genBit <*> genBit <*> genA
 genWriter4 :: Hedgehog.Gen a -> Hedgehog.Gen (Natural, Natural, Natural, a)
 genWriter4 genA = (,,,) <$> genBit <*> genBit <*> genBit <*> genA
 
+-- | `genBit` for `Rational`, whose units differ, so these writers aren’t
+--   normal.
+genRationalBit :: Hedgehog.Gen Rational
+genRationalBit = Gen.element [0, 1]
+
+genRationalWriter3 :: Hedgehog.Gen a -> Hedgehog.Gen (Rational, Rational, a)
+genRationalWriter3 genA =
+  (,,) <$> genRationalBit <*> genRationalBit <*> genA
+
+genRationalWriter4 ::
+  Hedgehog.Gen a -> Hedgehog.Gen (Rational, Rational, Rational, a)
+genRationalWriter4 genA =
+  (,,,) <$> genRationalBit <*> genRationalBit <*> genRationalBit <*> genA
+
 -- | Small, so that random values often divide each other.
 genSmallNatural :: Hedgehog.Gen Natural
 genSmallNatural = Gen.integral $ Range.constant 0 12
@@ -121,11 +136,38 @@ main =
           . Range.linearFracFrom 0 0
           $ fromIntegral (maxBound :: Word64) + 1,
         Duoid.validate genExtendedRational,
+        -- `Rational`’s units differ, so this case shouldn’t allow `Normal`.
+        Duoid.validate $
+          (,,,)
+            <$> genNatural
+            <*> genNatural
+            <*> genNatural
+            <*> genExtendedRational,
         Duoid.validateNormal $ Gen.word Range.linearBounded,
         Duoid.validateNormal $ Gen.word16 Range.linearBounded,
         Duoid.validateNormal $ Gen.word32 Range.linearBounded,
         Duoid.validateNormal $ Gen.word64 Range.linearBounded,
         Duoid.validateNormal $ Gen.word8 Range.linearBounded,
+        Duoid.validateNormal $ pure (),
+        Duoid.validateNormal $ Comm . Monoid.Sum <$> genNatural,
+        -- Normal components have equal units, so only the non-normal ones show
+        -- a tuple using the wrong unit.
+        Duoid.validateNormal $ (,) <$> genNatural <*> genNatural,
+        Duoid.validate $ (,) <$> genExtendedRational <*> genExtendedRational,
+        Duoid.validateNormal $ (,,) <$> genNatural <*> genNatural <*> genNatural,
+        Duoid.validate $
+          (,,)
+            <$> genExtendedRational
+            <*> genExtendedRational
+            <*> genExtendedRational,
+        Duoid.validateNormal $
+          (,,,) <$> genNatural <*> genNatural <*> genNatural <*> genNatural,
+        Duoid.validate $
+          (,,,)
+            <$> genExtendedRational
+            <*> genExtendedRational
+            <*> genExtendedRational
+            <*> genExtendedRational,
         -- Sequencing stops at the first error, so interchange can drop some.
         Duoidal.validateNormal genEither,
         Duoidal.validateNormal Gen.maybe,
@@ -149,6 +191,7 @@ main =
         Duoidal.validateNormal genWriter,
         Duoidal.validate genRationalWriter,
         Duoidal.validateNormal genWriter3,
+        Duoidal.validate genRationalWriter3,
         Duoidal.validateNormal genWriter4,
         Duoidal.validateNormal $ fmap Monoid.Ap . genEither,
         Duoidal.validateNormal $ fmap Monoid.Ap . genWriter,
@@ -158,6 +201,7 @@ main =
         Duoid.validateNormal $ Monoid.Ap <$> genWriter genBit,
         Duoid.validate $ Monoid.Ap <$> genEither genExtendedRational,
         Duoid.validate $ Monoid.Ap <$> genRationalWriter genExtendedRational,
+        Duoidal.validate genRationalWriter4,
         Higman.validate genString,
         Higman.validate . Gen.nonEmpty (Range.constant 1 2) $ Gen.element "ab",
         Higman.validate $ pure (),
