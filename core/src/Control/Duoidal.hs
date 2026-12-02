@@ -1,6 +1,9 @@
 {-# LANGUAGE Safe #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fplugin-opt=NoRecursion:ignore-methods:many,some #-}
+-- NOTE: The `Duoid` instances for `Ap` need `Duoidal` but that would cause an
+--       import cycle.
+{-# OPTIONS_GHC -Wno-orphans #-}
+{-# OPTIONS_GHC -fplugin-opt=NoRecursion:ignore-methods:many,sconcat,some #-}
 
 -- |
 -- Copyright: 2024 Greg Pfeil
@@ -203,11 +206,11 @@ import "base" Data.Functor.Classes (Eq1, liftEq)
 import "base" Data.Functor.Identity (Identity)
 import "base" Data.Kind (Constraint, Type)
 import "base" Data.Maybe (Maybe)
-import "base" Data.Monoid (Dual, Monoid, Sum, mempty)
+import "base" Data.Monoid (Ap (Ap), Dual, Monoid, Sum, getAp, mempty)
 import "base" Data.Monoid qualified as Monoid
 import "base" Data.Ord (Down, Ord)
 import "base" Data.Proxy (Proxy)
-import "base" Data.Semigroup (Max, Min, Semigroup, (<>))
+import "base" Data.Semigroup (Max, Min, Semigroup, stimes, stimesMonoid, (<>))
 import "base" Data.Semigroup qualified as Semigroup
 import "base" Data.Traversable (Traversable)
 import "base" Data.Traversable qualified as Base (for, traverse)
@@ -217,7 +220,17 @@ import "base" System.IO (IO)
 import "base" Text.Read (Read)
 import "base" Text.Show (Show)
 import "this" Control.Duoidal.Async qualified as Async
-import "this" Data.Duoid (Duoid, LaxOrd, laxLE, pempty, sempty, (>->), (|-|))
+import "this" Data.Duoid
+  ( Duoid,
+    LaxOrd,
+    Par (Par),
+    Seq (Seq),
+    laxLE,
+    pempty,
+    sempty,
+    (>->),
+    (|-|),
+  )
 import "this" Data.Duoid qualified as Duoid (Normal)
 import "this" Data.Semigroup.Higman qualified as Higman
 import "base" Prelude (error)
@@ -1382,6 +1395,62 @@ instance Alternative (Parallel IO) where
 instance Alternative (Sequential IO) where
   empty = Sequential empty
   Sequential a <|> Sequential b = Sequential $ a <|> b
+
+-- `Ap` carries its argument’s `Duoidal` structure, the way it carries its
+-- argument’s `Applicative`.
+
+-- | @since 99999
+instance (Duoidal f) => Applicative (Parallel (Ap f)) where
+  pure = Parallel . Ap . pure
+  liftA2 f (Parallel (Ap a)) (Parallel (Ap b)) = Parallel . Ap $ liftA2 f a b
+
+-- | @since 99999
+instance (Duoidal f) => Applicative (Sequential (Ap f)) where
+  pure = Sequential . Ap . return
+  (<*>) = Base.ap
+
+-- | @since 99999
+instance (Duoidal f) => Monad (Sequential (Ap f)) where
+  Sequential (Ap a) >>= k = Sequential . Ap $ a >>= getAp . getSequential . k
+
+-- | @since 99999
+instance (Normal f) => Normal (Ap f)
+
+-- | @since 99999
+instance (LaxOrd1 f) => LaxOrd1 (Ap f) where
+  liftLaxLE r (Ap a) (Ap b) = liftLaxLE r a b
+
+-- | Lifts the parallel operation through the `Parallel` `Applicative`, as
+--   @`Semigroup` (`Ap` f a)@ lifts `<>` through @f@’s.
+--
+-- @since 99999
+instance (Duoidal f, Duoid a) => Semigroup (Par (Ap f a)) where
+  Par (Ap a) <> Par (Ap b) = Par . Ap $ liftA2 (|-|) a b
+  stimes = stimesMonoid
+
+-- | @since 99999
+instance (Duoidal f, Duoid a) => Monoid (Par (Ap f a)) where
+  mempty = Par . Ap $ pure pempty
+
+-- | Lifts the sequential operation through the `Sequential` `Monad`.
+--
+-- @since 99999
+instance (Duoidal f, Duoid a) => Semigroup (Seq (Ap f a)) where
+  Seq (Ap a) <> Seq (Ap b) = Seq . Ap $ liftM2 (>->) a b
+  stimes = stimesMonoid
+
+-- | @since 99999
+instance (Duoidal f, Duoid a) => Monoid (Seq (Ap f a)) where
+  mempty = Seq . Ap $ return sempty
+
+-- | @since 99999
+instance (Normal f, Duoid.Normal a) => Duoid.Normal (Ap f a)
+
+-- | @f@’s order, with @a@’s on the elements.
+--
+-- @since 99999
+instance (LaxOrd1 f, LaxOrd a) => LaxOrd (Ap f a) where
+  laxLE (Ap a) (Ap b) = liftLaxLE laxLE a b
 
 -- tuples
 
