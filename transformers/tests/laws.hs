@@ -47,6 +47,11 @@ genWriterT genA =
   fmap WriterT . genEither $
     (,) <$> genA <*> Gen.integral (Range.constant 0 1)
 
+genExceptTOverWriter ::
+  Hedgehog.Gen a -> Hedgehog.Gen (ExceptT String ((,) Natural) a)
+genExceptTOverWriter genA =
+  fmap ExceptT $ (,) <$> Gen.integral (Range.constant 0 1) <*> genEither genA
+
 -- | `lift`, specialized to `ExceptT`.
 liftExceptT :: (Duoidal f) => f a -> ExceptT String f a
 liftExceptT = lift
@@ -65,6 +70,7 @@ main =
       Hedgehog.checkParallel
       [ Duoidal.validateNormal genExceptT,
         Duoidal.validateNormal genWriterT,
+        Duoidal.validateNormal genExceptTOverWriter,
         Duoidal.validateEmbedding liftExceptT genEither,
         Duoidal.validateEmbedding liftWriterT genEither
       ]
