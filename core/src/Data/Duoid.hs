@@ -198,6 +198,9 @@ instance (Monoid a) => Monoid (Seq (Comm a)) where
 instance (Eq a, Monoid a) => LaxOrd (Comm a) where
   laxLE = (==)
 
+-- | @since 99999
+instance (Monoid a) => Normal (Comm a)
+
 -- max-plus duoids
 
 -- | Maximum.

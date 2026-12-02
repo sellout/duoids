@@ -142,7 +142,7 @@ main =
         Duoid.validateNormal $ Gen.word64 Range.linearBounded,
         Duoid.validateNormal $ Gen.word8 Range.linearBounded,
         Duoid.validateNormal $ pure (),
-        Duoid.validate $ Comm . Monoid.Sum <$> genNatural,
+        Duoid.validateNormal $ Comm . Monoid.Sum <$> genNatural,
         -- Normal components have equal units, so only the non-normal ones show
         -- a tuple using the wrong unit.
         Duoid.validateNormal $ (,) <$> genNatural <*> genNatural,
