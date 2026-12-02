@@ -13,7 +13,9 @@ import "base" Control.Applicative qualified as Base (liftA2, pure, (<*>))
 import "base" Control.Category ((.))
 import "base" Control.Monad (Monad)
 import "base" Control.Monad qualified as Base (ap, (>>=))
-import "base" Data.Either (Either (Left), either)
+import "base" Data.Bool (not, (&&), (||))
+import "base" Data.Either (Either (Left), either, isLeft)
+import "base" Data.Foldable (Foldable, all, null)
 import "base" Data.Function (($))
 import "base" Data.Functor (fmap)
 import "base" Data.Functor.Compose (Compose (Compose), getCompose)
@@ -21,23 +23,32 @@ import "base" Data.Semigroup (Semigroup)
 import "duoids" Control.Duoidal
   ( Duoidal,
     DuoidalIO,
+    LaxOrd1,
     Parallel (Parallel),
     Sequential (Sequential),
     getParallel,
     getSequential,
     liftA2,
     liftIO,
+    liftLaxLE,
     pure,
     return,
     (=<<),
   )
 import "duoids" Control.Duoidal qualified as Duoidal
-import "duoids" Data.Duoid (Duoid, sempty, (>->), (|-|))
+import "duoids" Data.Duoid (Duoid, LaxOrd, laxLE, sempty, (>->), (|-|))
 import "duoids" Data.Duoid qualified as Duoid (Normal)
 import "transformers" Control.Monad.Trans.Except (ExceptT (ExceptT), runExceptT)
 import "transformers" Control.Monad.Trans.Writer (WriterT (WriterT), runWriterT)
 import "this" Control.Duoidal.Trans.Class (DuoidalTrans, lift)
 import "this" Control.Duoidal.Trans.Class qualified as Duoidal (NormalTrans)
+
+-- $setup
+-- >>> import "base" Data.Either (Either (Left, Right))
+-- >>> import "base" Data.Eq ((==))
+-- >>> import "base" Data.String (String)
+-- >>> import "duoids" Control.Duoidal (liftLaxLE)
+-- >>> import "transformers" Control.Monad.Trans.Except (ExceptT (ExceptT))
 
 -- |
 --
@@ -92,6 +103,31 @@ instance (Semigroup e, Duoidal m) => Duoidal.Normal (ExceptT e m)
 -- @since 0.0.1
 instance (Semigroup e) => Duoidal.NormalTrans (ExceptT e)
 
+-- | The underlying functor’s order, with `Either`’s order on its results,
+--   plus one more case: a failure of the underlying functor (an action with no
+--   results) is below a thrown exception (one whose results are all
+--   exceptions).
+--
+--   Interchange needs that case. Sequencing stops at an exception, so one side
+--   of interchange can skip an underlying failure that the other side runs in
+--   parallel. A failure isn’t below a success, though, since that would break
+--   the monotonicity of `Control.Duoidal.join`.
+--
+-- >>> let failure = ExceptT (Left "m") :: ExceptT String (Either String) ()
+-- >>> let thrown = ExceptT (Right (Left "e")) :: ExceptT String (Either String) ()
+-- >>> liftLaxLE (==) failure thrown
+-- True
+-- >>> liftLaxLE (==) thrown failure
+-- False
+--
+-- @since 99999
+instance
+  (Semigroup e, Foldable m, LaxOrd1 (Either e), LaxOrd1 m) =>
+  LaxOrd1 (ExceptT e m)
+  where
+  liftLaxLE r (ExceptT x) (ExceptT y) =
+    liftLaxLE (liftLaxLE r) x y || null x && not (null y) && all isLeft y
+
 -- |
 --
 -- @since 0.0.1
@@ -133,6 +169,13 @@ instance (Duoid w) => DuoidalTrans (WriterT w) where
 --
 -- @since 0.0.1
 instance (Duoidal.Normal m, Duoid.Normal w) => Duoidal.Normal (WriterT w m)
+
+-- | The underlying functor’s order, with the writee’s order on the output.
+--
+-- @since 99999
+instance (LaxOrd w, LaxOrd1 m) => LaxOrd1 (WriterT w m) where
+  liftLaxLE r (WriterT a) (WriterT b) =
+    liftLaxLE (\(x, w) (y, w') -> r x y && laxLE w w') a b
 
 -- |
 --

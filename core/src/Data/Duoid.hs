@@ -12,12 +12,16 @@
 module Data.Duoid
   ( Duoid,
     Normal,
-    Par (Par, getPar),
-    Seq (Seq, getSeq),
+    Par (Par),
+    getPar,
+    Seq (Seq),
+    getSeq,
     pempty,
     sempty,
     (|-|),
     (>->),
+    LaxOrd,
+    laxLE,
     Comm (Comm),
     rationalLE,
   )
@@ -49,12 +53,22 @@ import "base" Text.Read (Read)
 import "base" Text.Show (Show)
 import "base" Prelude (Bounded, Integral, Num, maxBound, minBound, (+))
 
+-- $setup
+-- >>> import "base" Data.Ord ((<=))
+-- >>> import "base" GHC.Real (infinity)
+-- >>> import "base" Numeric.Natural (Natural)
+
 -- | A wrapper to allow specifying a `Monoid` for the parallel (♢) component of
 --   a `Duoid`.
 --
 -- @since 0.0.1
 type Par :: Type -> Type
-newtype Par a = Par {getPar :: a}
+newtype Par a = Par
+  { -- | Unwraps a `Par`.
+    --
+    -- @since 0.0.1
+    getPar :: a
+  }
   deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
 
 -- | A wrapper to allow specifying a `Monoid` for the sequential (★) component
@@ -62,7 +76,12 @@ newtype Par a = Par {getPar :: a}
 --
 -- @since 0.0.1
 type Seq :: Type -> Type
-newtype Seq a = Seq {getSeq :: a}
+newtype Seq a = Seq
+  { -- | Unwraps a `Seq`.
+    --
+    -- @since 0.0.1
+    getSeq :: a
+  }
   deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
 
 -- | Instances for `Duoid` are automatically coalesced from the respective
@@ -84,6 +103,35 @@ instance {-# OVERLAPPABLE #-} (Monoid (Par a), Monoid (Seq a)) => Duoid a
 -- @since 0.0.1
 type Normal :: Type -> Constraint
 class (Duoid a) => Normal a
+
+-- | The laxity of a `Duoid`: interchange and the unit laws hold only up to
+--   `laxLE`, not exactly. With it, a `Duoid` is a lax duoid in preorders: a
+--   [thin](https://ncatlab.org/nlab/show/thin+category) [duoidal
+--   category](https://ncatlab.org/nlab/show/duoidal+category) whose monoidal
+--   structures are strict.
+--
+--   `laxLE` should be a [preorder](https://ncatlab.org/nlab/show/preorder), and
+--   `|-|` and `>->` should be
+--   [monotone](https://ncatlab.org/nlab/show/monotone+function) in it.
+--
+--   The default is the natural order of an idempotent `|-|`, as for a
+--   [join-semilattice](https://en.wikipedia.org/wiki/Semilattice): @x@ is below
+--   @y@ when @x `|-|` y `==` y@. It’s a preorder only when `|-|` is
+--   [idempotent](https://ncatlab.org/nlab/show/idempotent), so other instances
+--   must define `laxLE`.
+--
+-- >>> (3 :: Natural) `laxLE` 5
+-- True
+--
+-- @since 99999
+type LaxOrd :: Type -> Constraint
+class (Duoid a) => LaxOrd a where
+  -- | Whether the first value is below the second.
+  --
+  -- @since 99999
+  laxLE :: a -> a -> Bool
+  default laxLE :: (Eq a) => a -> a -> Bool
+  laxLE x y = x |-| y == y
 
 -- | The parallel unit of a `Duoid`
 --
@@ -143,6 +191,12 @@ instance (Monoid a) => Semigroup (Seq (Comm a)) where
 -- @since 0.0.1
 instance (Monoid a) => Monoid (Seq (Comm a)) where
   mempty = Seq $ Comm mempty
+
+-- | Equality, since the laws hold exactly.
+--
+-- @since 99999
+instance (Eq a, Monoid a) => LaxOrd (Comm a) where
+  laxLE = (==)
 
 -- max-plus duoids
 
@@ -306,6 +360,19 @@ instance Monoid (Seq Rational) where
 -- @since 0.0.1
 instance Duoid Rational
 
+-- | The numeric order, extended to the infinities.
+--
+--  __NOTE__: Because the @default@ uses `|-|` in the ordering, it corrects the
+--            order of the infinities as @`Semigroup` (`Par` `Rational`)@ does:
+--
+-- >>> infinity <= (-infinity :: Rational)
+-- True
+-- >>> infinity `laxLE` (-infinity :: Rational)
+-- False
+--
+-- @since 99999
+instance LaxOrd Rational
+
 -- |
 --
 -- @since 0.0.1
@@ -337,35 +404,70 @@ instance Monoid (Seq Natural) where
 -- @since 0.0.1
 instance Normal Natural
 
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd Natural
+
 -- | This is the max-plus duoid.
 --
 -- @since 0.0.1
 instance Normal (Ratio Natural)
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd (Ratio Natural)
 
 -- | This is the max-plus duoid.
 --
 -- @since 0.0.1
 instance Normal Word
 
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd Word
+
 -- | This is the max-plus duoid.
 --
 -- @since 0.0.1
 instance Normal Word16
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd Word16
 
 -- | This is the max-plus duoid.
 --
 -- @since 0.0.1
 instance Normal Word32
 
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd Word32
+
 -- | This is the max-plus duoid.
 --
 -- @since 0.0.1
 instance Normal Word64
 
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd Word64
+
 -- | This is the max-plus duoid.
 --
 -- @since 0.0.1
 instance Normal Word8
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd Word8
 
 -- tuples
 
@@ -400,6 +502,9 @@ instance Monoid (Seq ()) where
 -- @since 0.0.1
 instance Normal ()
 
+-- | @since 99999
+instance LaxOrd ()
+
 -- |
 --
 -- @since 0.0.1
@@ -431,6 +536,12 @@ instance (Duoid a, Duoid b) => Monoid (Seq (a, b)) where
 -- @since 0.0.1
 instance (Normal a, Normal b) => Normal (a, b)
 
+-- | The product order.
+--
+-- @since 99999
+instance (LaxOrd a, LaxOrd b) => LaxOrd (a, b) where
+  laxLE (a, b) (a', b') = laxLE a a' && laxLE b b'
+
 -- |
 --
 -- @since 0.0.1
@@ -461,6 +572,12 @@ instance (Duoid a, Duoid b, Duoid c) => Monoid (Seq (a, b, c)) where
 --
 -- @since 0.0.1
 instance (Normal a, Normal b, Normal c) => Normal (a, b, c)
+
+-- | The product order.
+--
+-- @since 99999
+instance (LaxOrd a, LaxOrd b, LaxOrd c) => LaxOrd (a, b, c) where
+  laxLE (a, b, c) (a', b', c') = laxLE a a' && laxLE b b' && laxLE c c'
 
 -- |
 --
@@ -501,7 +618,16 @@ instance (Duoid a, Duoid b, Duoid c, Duoid d) => Monoid (Seq (a, b, c, d)) where
 -- @since 0.0.1
 instance (Normal a, Normal b, Normal c, Duoid d) => Normal (a, b, c, d)
 
+-- | The product order.
+--
+-- @since 99999
+instance (LaxOrd a, LaxOrd b, LaxOrd c, LaxOrd d) => LaxOrd (a, b, c, d) where
+  laxLE (a, b, c, d) (a', b', c', d') =
+    laxLE a a' && laxLE b b' && laxLE c c' && laxLE d d'
+
 -- functions
+--
+-- These have no `LaxOrd`, since their order (pointwise) isn’t decidable.
 
 -- |
 --

@@ -7,15 +7,19 @@
 -- License: AGPL-3.0-only WITH Universal-FOSS-exception-1.0 OR LicenseRef-proprietary
 module Test.Duoidal
   ( validate,
+    validateWith,
     validateSequential,
     validateNormal,
+    validateNormalWith,
+    validateEmbedding,
   )
 where
 
 import safe "base" Control.Applicative ((<*>))
+import safe "base" Control.Applicative qualified as Base (pure)
 import safe "base" Control.Category (id, (.))
 import safe "base" Control.Monad ((=<<))
-import safe "base" Data.Bool (Bool)
+import safe "base" Data.Bool (Bool (True), not, (&&), (||))
 import safe "base" Data.Eq (Eq, (==))
 import safe "base" Data.Foldable (elem)
 import safe "base" Data.Function (($))
@@ -25,11 +29,14 @@ import safe "base" Data.Semigroup ((<>))
 import safe "base" Data.String (String)
 import safe "base" Data.Tuple (fst, snd, uncurry)
 import safe "base" Data.Typeable (Typeable, showsTypeRep, typeRep)
+import safe "base" System.IO (IO)
 import safe "base" Text.Show (Show)
 import safe "duoids" Control.Duoidal
   ( Duoidal,
+    LaxOrd1,
     join,
     liftA2,
+    liftLaxLE,
     liftM2,
     pure,
     return,
@@ -159,10 +166,103 @@ nonNormalProperties rel genF =
            ]
 {-# INLINEABLE nonNormalProperties #-}
 
--- | A property group that checks the `Duoidal` laws for a functor:
+-- | The two sides of interchange.
+interchanged ::
+  (Duoidal f, Show x, forall y. (Show y) => Show (f y)) =>
+  (forall y. Hedgehog.Gen y -> Hedgehog.Gen (f y)) ->
+  Hedgehog.Gen x ->
+  Hedgehog.PropertyT IO (f ((x, x), (x, x)), f ((x, x), (x, x)))
+interchanged genF genX = do
+  fa <- Hedgehog.forAll $ genF genX
+  fb <- Hedgehog.forAll $ genF genX
+  fc <- Hedgehog.forAll $ genF genX
+  fd <- Hedgehog.forAll $ genF genX
+  let Law _ lhs rhs = interchange (\_ _ -> True)
+  Base.pure (lhs (fa, fb, fc, fd), rhs (fa, fb, fc, fd))
+{-# INLINEABLE interchanged #-}
+
+-- | The `LaxOrd1` laws, at @(`Data.Eq.==`)@ on `Bool`. The inputs come from
+--   interchange, so they hold consistently. Except for transitivity’s: chains
+--   don’t come from interchange, so those are drawn at random, over more tests,
+--   and must hold at least 1% of the time.
+laxOrd1Properties ::
+  forall f.
+  (LaxOrd1 f, forall x. (Show x) => Show (f x)) =>
+  (forall x. Hedgehog.Gen x -> Hedgehog.Gen (f x)) ->
+  [(Hedgehog.PropertyName, Hedgehog.Property)]
+laxOrd1Properties genF =
+  let genFBool = genF Gen.bool
+      le :: forall x. (Eq x) => f x -> f x -> Bool
+      le = liftLaxLE (==)
+      first :: ((x, x), (x, x)) -> x
+      first = fst . fst
+   in [ ( "LaxOrd1 reflexivity",
+          Hedgehog.property $
+            Hedgehog.assert . (\fa -> le fa fa) =<< Hedgehog.forAll genFBool
+        ),
+        ( "LaxOrd1 transitivity",
+          Hedgehog.withTests 1000 $ Hedgehog.property do
+            fa <- Hedgehog.forAll genFBool
+            fb <- Hedgehog.forAll genFBool
+            fc <- Hedgehog.forAll genFBool
+            Hedgehog.cover 1 "premises hold" $ le fa fb && le fb fc
+            Hedgehog.assert $ not (le fa fb && le fb fc) || le fa fc
+        ),
+        ( "LaxOrd1 naturality",
+          Hedgehog.property do
+            (x, y) <- interchanged genF Gen.bool
+            Hedgehog.assert $
+              not (le x y) || le (fmap first x) (fmap first y)
+        ),
+        ( "Parallel monotonicity",
+          Hedgehog.property do
+            (fa, fa') <- interchanged genF Gen.bool
+            (fb, fb') <- interchanged genF Gen.bool
+            Hedgehog.assert $
+              not (le fa fa' && le fb fb')
+                || le (liftA2 (,) fa fb) (liftA2 (,) fa' fb')
+        ),
+        ( "Sequential monotonicity",
+          Hedgehog.property do
+            (x, y) <- interchanged genF genFBool
+            let ffa = fmap first x
+                ffa' = fmap first y
+            Hedgehog.assert $
+              not (liftLaxLE le ffa ffa') || le (join ffa) (join ffa')
+        )
+      ]
+{-# INLINEABLE laxOrd1Properties #-}
+
+withProperties ::
+  [(Hedgehog.PropertyName, Hedgehog.Property)] ->
+  Hedgehog.Group ->
+  Hedgehog.Group
+withProperties props (Hedgehog.Group name props') =
+  Hedgehog.Group name $ props' <> props
+
+-- | A property group that checks the `Duoidal` laws for a functor, up to its
+--   `LaxOrd1`, and the `LaxOrd1` laws.
 --
 -- @since 0.0.1
 validate ::
+  forall f.
+  ( LaxOrd1 f,
+    forall x. (Eq x) => Eq (f x),
+    forall x. (Show x) => Show (f x),
+    Typeable f
+  ) =>
+  -- | generator
+  (forall x. Hedgehog.Gen x -> Hedgehog.Gen (f x)) ->
+  Hedgehog.Group
+validate genF =
+  withProperties (laxOrd1Properties genF) $ validateWith (liftLaxLE (==)) genF
+{-# INLINEABLE validate #-}
+
+-- | `validate` up to a given order, for a functor without a `LaxOrd1`. It
+--   doesn’t check the order’s own laws, which need more than the relation.
+--
+-- @since 99999
+validateWith ::
   forall f.
   ( Duoidal f,
     forall x. (Eq x) => Eq (f x),
@@ -174,11 +274,11 @@ validate ::
   -- | generator
   (forall x. Hedgehog.Gen x -> Hedgehog.Gen (f x)) ->
   Hedgehog.Group
-validate rel genF =
+validateWith rel genF =
   Hedgehog.Group
     (Hedgehog.GroupName $ "Duoidal " <> showType (Proxy :: Proxy f))
     $ nonNormalProperties rel genF
-{-# INLINEABLE validate #-}
+{-# INLINEABLE validateWith #-}
 
 -- | A property group that checks that a functor’s `Control.Duoidal.Sequential`
 --   is a lawful `Control.Monad.Monad`, agreeing with its
@@ -202,10 +302,31 @@ validateSequential genF =
     (Hedgehog.GroupName $ "Sequential " <> showType (Proxy :: Proxy f))
     $ sequentialProperties genF
 
--- | A property group that checks the `Duoidal.Normal` laws for a functor.
+-- | A property group that checks the `Duoidal.Normal` laws for a functor, up
+--   to its `LaxOrd1`, and the `LaxOrd1` laws.
 --
 -- @since 99999
 validateNormal ::
+  forall f.
+  ( Duoidal.Normal f,
+    LaxOrd1 f,
+    forall x. (Eq x) => Eq (f x),
+    forall x. (Show x) => Show (f x),
+    Typeable f
+  ) =>
+  -- | generator
+  (forall x. Hedgehog.Gen x -> Hedgehog.Gen (f x)) ->
+  Hedgehog.Group
+validateNormal genF =
+  withProperties (laxOrd1Properties genF) $
+    validateNormalWith (liftLaxLE (==)) genF
+{-# INLINEABLE validateNormal #-}
+
+-- | `validateNormal` up to a given order, for a functor without a `LaxOrd1`. It
+--   doesn’t check the order’s own laws, which need more than the relation.
+--
+-- @since 99999
+validateNormalWith ::
   forall f.
   ( Duoidal.Normal f,
     forall x. (Eq x) => Eq (f x),
@@ -217,11 +338,54 @@ validateNormal ::
   -- | generator
   (forall x. Hedgehog.Gen x -> Hedgehog.Gen (f x)) ->
   Hedgehog.Group
-validateNormal rel genF =
+validateNormalWith rel genF =
   Hedgehog.Group
     (Hedgehog.GroupName $ "Duoidal.Normal " <> showType (Proxy :: Proxy f))
     $ ( "unswapUnit",
         propertyFromLaw (unswapUnit rel) $ Gen.int32 Range.linearBounded
       )
       : nonNormalProperties rel genF
-{-# INLINEABLE validateNormal #-}
+{-# INLINEABLE validateNormalWith #-}
+
+-- | A property group that checks that a natural transformation, such as
+--   `Control.Duoidal.Trans.Class.lift`, is an order embedding: it relates two
+--   actions exactly when the source does. Some pairs come from interchange, so
+--   that they’re related, and others at random.
+--
+-- @since 99999
+validateEmbedding ::
+  forall m n.
+  ( LaxOrd1 m,
+    LaxOrd1 n,
+    forall x. (Show x) => Show (m x),
+    Typeable m,
+    Typeable n
+  ) =>
+  -- | embedding
+  (forall x. m x -> n x) ->
+  -- | generator
+  (forall x. Hedgehog.Gen x -> Hedgehog.Gen (m x)) ->
+  Hedgehog.Group
+validateEmbedding embed genM =
+  let reflected :: (Eq x) => m x -> m x -> Bool
+      reflected x y = liftLaxLE (==) x y == liftLaxLE (==) (embed x) (embed y)
+   in Hedgehog.Group
+        ( Hedgehog.GroupName $
+            "Embedding "
+              <> showType (Proxy :: Proxy m)
+              <> " → "
+              <> showType (Proxy :: Proxy n)
+        )
+        [ ( "order embedding (interchanged pairs)",
+            Hedgehog.property $
+              Hedgehog.assert . uncurry reflected
+                =<< interchanged genM Gen.bool
+          ),
+          ( "order embedding (random pairs)",
+            Hedgehog.property do
+              x <- Hedgehog.forAll $ genM Gen.bool
+              y <- Hedgehog.forAll $ genM Gen.bool
+              Hedgehog.assert $ reflected x y
+          )
+        ]
+{-# INLINEABLE validateEmbedding #-}

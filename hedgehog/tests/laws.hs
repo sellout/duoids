@@ -14,18 +14,14 @@ module Main (main) where
 
 import safe "base" Control.Applicative (liftA2, pure, (<*>))
 import safe "base" Control.Category ((.))
-import safe "base" Data.Bool (Bool, (&&))
 import safe "base" Data.Complex (Complex ((:+)))
 import safe "base" Data.Either (Either)
-import safe "base" Data.Eq (Eq, (==))
-import safe "base" Data.Function (flip, ($))
+import safe "base" Data.Function (($))
 import safe "base" Data.Functor (fmap, (<$>))
-import safe "base" Data.Functor.Classes (liftEq2)
 import safe "base" Data.Functor.Identity (Identity (Identity))
 import safe "base" Data.Int (Int64)
-import safe "base" Data.List (isInfixOf)
 import safe "base" Data.Monoid qualified as Monoid
-import safe "base" Data.Ord (Down (Down), (<=))
+import safe "base" Data.Ord (Down (Down), Ordering)
 import safe "base" Data.Proxy (Proxy (Proxy))
 import safe "base" Data.Ratio (Ratio, Rational)
 import safe "base" Data.Semigroup qualified as Semigroup
@@ -38,14 +34,14 @@ import safe "base" System.IO (IO)
 import safe "duoids" Control.Duoidal qualified as Duoidal
   ( Commutative (Commutative),
   )
-import safe "duoids" Data.Duoid (rationalLE)
 import safe "duoids-hedgehog" Test.Duoid qualified as Duoid
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
+import safe "duoids-hedgehog" Test.Semigroup.Higman qualified as Higman
 import "hedgehog" Hedgehog qualified
 import "hedgehog" Hedgehog.Gen qualified as Gen
 import safe "hedgehog" Hedgehog.Main qualified as Hedgehog
 import "hedgehog" Hedgehog.Range qualified as Range
-import safe "base" Prelude (fromIntegral, maxBound, minBound, (+), (-))
+import safe "base" Prelude (Integer, fromIntegral, maxBound, minBound, (+), (-))
 
 -- | `Rational`, including the infinities its `Duoid` instances use. Half the
 --   values are infinite, because the combinations of infinities are the most
@@ -86,23 +82,24 @@ genRationalWriter :: Hedgehog.Gen a -> Hedgehog.Gen (Rational, a)
 genRationalWriter =
   liftA2 (,) . Gen.realFrac_ $ Range.linearFracFrom 0 (-100) 100
 
+-- | Only 0 and 1, so that three random outputs of a multi-output writer are
+--   often in order, as `Test.Duoidal.validate`’s transitivity check needs.
+genBit :: Hedgehog.Gen Natural
+genBit = Gen.integral $ Range.constant 0 1
+
 genWriter3 :: Hedgehog.Gen a -> Hedgehog.Gen (Natural, Natural, a)
-genWriter3 genA = (,,) <$> genNatural <*> genNatural <*> genA
+genWriter3 genA = (,,) <$> genBit <*> genBit <*> genA
 
 genWriter4 :: Hedgehog.Gen a -> Hedgehog.Gen (Natural, Natural, Natural, a)
-genWriter4 genA = (,,,) <$> genNatural <*> genNatural <*> genNatural <*> genA
+genWriter4 genA = (,,,) <$> genBit <*> genBit <*> genBit <*> genA
 
--- | Writers relate by their duoids’ order on each output.
-relWriter3 :: (Eq x) => (Natural, Natural, x) -> (Natural, Natural, x) -> Bool
-relWriter3 (a, b, x) (a', b', y) = a <= a' && b <= b' && x == y
+-- | Small, so that random values often divide each other.
+genSmallNatural :: Hedgehog.Gen Natural
+genSmallNatural = Gen.integral $ Range.constant 0 12
 
-relWriter4 ::
-  (Eq x) => (Natural, Natural, Natural, x) -> (Natural, Natural, Natural, x) -> Bool
-relWriter4 (a, b, c, x) (a', b', c', y) =
-  a <= a' && b <= b' && c <= c' && x == y
-
--- | Checks the duoid laws for types in base, and the duoidal laws for functors
---   in base and this package. `IO` and @(->) r@ have no `Data.Eq.Eq`, so
+-- | Checks the duoid laws for types in base, the duoidal laws for functors in
+--   base and this package, and the `Data.Semigroup.Higman.PreOrd` laws for
+--   semigroups in base. `IO` and @(->) r@ have no `Data.Eq.Eq`, so
 --   their `Duoidal` instances go unchecked.
 --
 -- @since 0.0.1
@@ -111,46 +108,81 @@ main =
   Hedgehog.defaultMain $
     fmap
       Hedgehog.checkParallel
-      [ Duoid.validateNormal (<=)
+      [ Duoid.validateNormal
           . Gen.integral @_ @Natural
           . Range.linearFrom 0 0
           -- The range bound here pushes it just outside the range of
           -- `Bounded` integers.
           $ fromIntegral (maxBound :: Word64) + 1,
-        Duoid.validateNormal @(Ratio Natural) (<=)
+        Duoid.validateNormal @(Ratio Natural)
           . Gen.realFrac_
           -- The range bounds here push it just outside the range of
           -- `Bounded` integers.
           . Range.linearFracFrom 0 0
           $ fromIntegral (maxBound :: Word64) + 1,
-        Duoid.validate rationalLE genExtendedRational,
-        Duoid.validateNormal (<=) $ Gen.word Range.linearBounded,
-        Duoid.validateNormal (<=) $ Gen.word16 Range.linearBounded,
-        Duoid.validateNormal (<=) $ Gen.word32 Range.linearBounded,
-        Duoid.validateNormal (<=) $ Gen.word64 Range.linearBounded,
-        Duoid.validateNormal (<=) $ Gen.word8 Range.linearBounded,
+        Duoid.validate genExtendedRational,
+        Duoid.validateNormal $ Gen.word Range.linearBounded,
+        Duoid.validateNormal $ Gen.word16 Range.linearBounded,
+        Duoid.validateNormal $ Gen.word32 Range.linearBounded,
+        Duoid.validateNormal $ Gen.word64 Range.linearBounded,
+        Duoid.validateNormal $ Gen.word8 Range.linearBounded,
         -- Sequencing stops at the first error, so interchange can drop some.
-        Duoidal.validateNormal (liftEq2 (flip isInfixOf) (==)) genEither,
-        Duoidal.validateNormal (==) Gen.maybe,
-        Duoidal.validateNormal (==) $ fmap Identity,
-        Duoidal.validateNormal (==) $ fmap Duoidal.Commutative . Gen.maybe,
-        Duoidal.validateNormal (==) $ \genA -> (:+) <$> genA <*> genA,
-        Duoidal.validateNormal (==) $ fmap Down,
-        Duoidal.validateNormal (==) $ fmap Monoid.Dual,
-        Duoidal.validateNormal (==) $ fmap Monoid.First . Gen.maybe,
-        Duoidal.validateNormal (==) $ fmap Monoid.Last . Gen.maybe,
-        Duoidal.validateNormal (==) $ fmap Monoid.Product,
-        Duoidal.validateNormal (==) $ fmap Monoid.Sum,
-        Duoidal.validateNormal (==) $ fmap Semigroup.First,
-        Duoidal.validateNormal (==) $ fmap Semigroup.Last,
-        Duoidal.validateNormal (==) $ fmap Semigroup.Max,
-        Duoidal.validateNormal (==) $ fmap Semigroup.Min,
-        Duoidal.validateNormal (==) $ \_ -> pure Proxy,
-        Duoidal.validateNormal @Solo (==) $ fmap pure,
+        Duoidal.validateNormal genEither,
+        Duoidal.validateNormal Gen.maybe,
+        Duoidal.validateNormal $ fmap Identity,
+        Duoidal.validateNormal $ fmap Duoidal.Commutative . Gen.maybe,
+        Duoidal.validateNormal $ \genA -> (:+) <$> genA <*> genA,
+        Duoidal.validateNormal $ fmap Down,
+        Duoidal.validateNormal $ fmap Monoid.Dual,
+        Duoidal.validateNormal $ fmap Monoid.First . Gen.maybe,
+        Duoidal.validateNormal $ fmap Monoid.Last . Gen.maybe,
+        Duoidal.validateNormal $ fmap Monoid.Product,
+        Duoidal.validateNormal $ fmap Monoid.Sum,
+        Duoidal.validateNormal $ fmap Semigroup.First,
+        Duoidal.validateNormal $ fmap Semigroup.Last,
+        Duoidal.validateNormal $ fmap Semigroup.Max,
+        Duoidal.validateNormal $ fmap Semigroup.Min,
+        Duoidal.validateNormal $ \_ -> pure Proxy,
+        Duoidal.validateNormal @Solo $ fmap pure,
         -- Output combines by `max` in parallel and `+` in sequence, and a
         -- maximum of sums is at most the sum of maxima.
-        Duoidal.validateNormal (liftEq2 (<=) (==)) genWriter,
-        Duoidal.validate (liftEq2 (<=) (==)) genRationalWriter,
-        Duoidal.validateNormal relWriter3 genWriter3,
-        Duoidal.validateNormal relWriter4 genWriter4
+        Duoidal.validateNormal genWriter,
+        Duoidal.validate genRationalWriter,
+        Duoidal.validateNormal genWriter3,
+        Duoidal.validateNormal genWriter4,
+        Higman.validate genString,
+        Higman.validate . Gen.nonEmpty (Range.constant 1 2) $ Gen.element "ab",
+        Higman.validate $ pure (),
+        Higman.validate $ Monoid.Sum <$> genSmallNatural,
+        Higman.validate $ Semigroup.Max <$> genSmallNatural,
+        Higman.validate $ Semigroup.Min <$> genSmallNatural,
+        Higman.validate $ Monoid.Product <$> genSmallNatural,
+        Higman.validate $
+          Monoid.Product <$> Gen.integral @_ @Integer (Range.constant (-12) 12),
+        Higman.validate $
+          Monoid.Sum <$> Gen.integral @_ @Integer (Range.constant (-12) 12),
+        Higman.validate $ Monoid.Any <$> Gen.bool,
+        Higman.validate $ Monoid.All <$> Gen.bool,
+        Higman.validate $ Gen.enumBounded @_ @Ordering,
+        Higman.validate $ Gen.maybe genString,
+        Higman.validate $ Semigroup.First <$> genSmallNatural,
+        Higman.validate $ Semigroup.Last <$> genSmallNatural,
+        Higman.validate $ Monoid.First <$> Gen.maybe genSmallNatural,
+        Higman.validate $ Monoid.Last <$> Gen.maybe genSmallNatural,
+        Higman.validate $ Monoid.Dual <$> genString,
+        Higman.validate $ Down <$> genString,
+        Higman.validate $ Identity <$> genString,
+        Higman.validate $ pure (Proxy :: Proxy Natural),
+        Higman.validate $ (,) <$> genString <*> (Monoid.Sum <$> genSmallNatural),
+        Higman.validate $
+          (,,)
+            <$> genString
+            <*> (Monoid.Sum <$> genSmallNatural)
+            <*> (Monoid.Any <$> Gen.bool),
+        Higman.validate $
+          (,,,)
+            <$> genString
+            <*> (Monoid.Sum <$> genSmallNatural)
+            <*> (Monoid.Any <$> Gen.bool)
+            <*> (Semigroup.Max <$> genSmallNatural)
       ]

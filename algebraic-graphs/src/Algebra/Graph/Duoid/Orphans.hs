@@ -7,23 +7,27 @@
 -- License: AGPL-3.0-only WITH Universal-FOSS-exception-1.0 OR LicenseRef-proprietary
 module Algebra.Graph.Duoid.Orphans () where
 
+import "algebraic-graphs" Algebra.Graph qualified as Graph
 import "algebraic-graphs" Algebra.Graph qualified as Unlabeled (Graph)
 import "algebraic-graphs" Algebra.Graph.AdjacencyIntMap (AdjacencyIntMap)
+import "algebraic-graphs" Algebra.Graph.AdjacencyIntMap qualified as AdjacencyIntMap
+import "algebraic-graphs" Algebra.Graph.AdjacencyMap qualified as AdjacencyMap
 import "algebraic-graphs" Algebra.Graph.AdjacencyMap qualified as Unlabeled
   ( AdjacencyMap,
   )
 import "algebraic-graphs" Algebra.Graph.Example.Todo (Todo)
 import "algebraic-graphs" Algebra.Graph.Label (Dioid)
 import "algebraic-graphs" Algebra.Graph.Labelled qualified as Labeled (Graph)
+import "algebraic-graphs" Algebra.Graph.Labelled qualified as LabeledGraph
 import "algebraic-graphs" Algebra.Graph.Labelled.AdjacencyMap qualified as Labeled
   ( AdjacencyMap,
   )
+import "algebraic-graphs" Algebra.Graph.Labelled.AdjacencyMap qualified as LabeledAdjacencyMap
 import "algebraic-graphs" Algebra.Graph.Relation (Relation)
+import "algebraic-graphs" Algebra.Graph.Relation qualified as Relation
 import "algebraic-graphs" Algebra.Graph.Relation.Preorder (PreorderRelation)
 import "algebraic-graphs" Algebra.Graph.Relation.Reflexive (ReflexiveRelation)
 import "algebraic-graphs" Algebra.Graph.Relation.Symmetric qualified as Symmetric
-  ( Relation,
-  )
 import "algebraic-graphs" Algebra.Graph.Relation.Transitive (TransitiveRelation)
 import safe "base" Data.Eq (Eq)
 import safe "base" Data.Monoid (Monoid, mempty)
@@ -35,8 +39,9 @@ import safe "base" Data.Semigroup
     stimesMonoid,
     (<>),
   )
-import safe "duoids" Data.Duoid (Par, Seq)
+import safe "duoids" Data.Duoid (LaxOrd, Par, Seq)
 import safe "duoids" Data.Duoid qualified as Duoid (Normal)
+import safe "duoids" Data.Semigroup.Higman qualified as Higman
 import safe "this" Algebra.Graph.Duoid
   ( parEmptyGraph,
     parGraph,
@@ -77,6 +82,18 @@ instance Monoid (Seq AdjacencyIntMap) where
 -- @since 0.0.1
 instance Duoid.Normal AdjacencyIntMap
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance LaxOrd AdjacencyIntMap
+
+-- | The subgraph order, since `Algebra.Graph.Class.overlay` is idempotent and
+--   commutative.
+--
+-- @since 99999
+instance Higman.PreOrd AdjacencyIntMap where
+  divides = AdjacencyIntMap.isSubgraphOf
+
 -- unlabeled adjacency map
 
 -- |
@@ -109,6 +126,18 @@ instance (Ord a) => Monoid (Seq (Unlabeled.AdjacencyMap a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Unlabeled.AdjacencyMap a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Unlabeled.AdjacencyMap a)
+
+-- | The subgraph order, since `Algebra.Graph.Class.overlay` is idempotent and
+--   commutative.
+--
+-- @since 99999
+instance (Ord a) => Higman.PreOrd (Unlabeled.AdjacencyMap a) where
+  divides = AdjacencyMap.isSubgraphOf
 
 -- relation
 
@@ -143,6 +172,18 @@ instance (Ord a) => Monoid (Seq (Relation a)) where
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Relation a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Relation a)
+
+-- | The subgraph order, since `Algebra.Graph.Class.overlay` is idempotent and
+--   commutative.
+--
+-- @since 99999
+instance (Ord a) => Higman.PreOrd (Relation a) where
+  divides = Relation.isSubgraphOf
+
 -- symmetric relation
 
 -- |
@@ -175,6 +216,18 @@ instance (Ord a) => Monoid (Seq (Symmetric.Relation a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Symmetric.Relation a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Symmetric.Relation a)
+
+-- | The subgraph order, since `Algebra.Graph.Class.overlay` is idempotent and
+--   commutative.
+--
+-- @since 99999
+instance (Ord a) => Higman.PreOrd (Symmetric.Relation a) where
+  divides = Symmetric.isSubgraphOf
 
 -- unlabeled graph
 
@@ -209,6 +262,18 @@ instance Monoid (Seq (Unlabeled.Graph a)) where
 -- @since 0.0.1
 instance Duoid.Normal (Unlabeled.Graph a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Unlabeled.Graph a)
+
+-- | The subgraph order, since `Algebra.Graph.Class.overlay` is idempotent and
+--   commutative.
+--
+-- @since 99999
+instance (Ord a) => Higman.PreOrd (Unlabeled.Graph a) where
+  divides = Graph.isSubgraphOf
+
 -- transitive relation
 
 -- |
@@ -241,6 +306,11 @@ instance (Ord a) => Monoid (Seq (TransitiveRelation a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (TransitiveRelation a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (TransitiveRelation a)
 
 -- reflexive relation
 
@@ -275,6 +345,11 @@ instance (Ord a) => Monoid (Seq (ReflexiveRelation a)) where
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (ReflexiveRelation a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (ReflexiveRelation a)
+
 -- preorder relation
 
 -- |
@@ -308,6 +383,11 @@ instance (Ord a) => Monoid (Seq (PreorderRelation a)) where
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (PreorderRelation a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (PreorderRelation a)
+
 -- todo
 
 -- |
@@ -340,6 +420,11 @@ instance (Ord a) => Monoid (Seq (Todo a)) where
 --
 -- @since 0.0.1
 instance (Ord a) => Duoid.Normal (Todo a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Ord a) => LaxOrd (Todo a)
 
 -- labeled adjacency map
 
@@ -377,6 +462,21 @@ instance (Dioid e, Eq e, Ord a) => Monoid (Seq (Labeled.AdjacencyMap e a)) where
 -- @since 0.0.1
 instance (Dioid e, Eq e, Ord a) => Duoid.Normal (Labeled.AdjacencyMap e a)
 
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Dioid e, Eq e, Ord a) => LaxOrd (Labeled.AdjacencyMap e a)
+
+-- | The subgraph order, since `Algebra.Graph.Class.overlay` is idempotent and
+--   commutative.
+--
+-- @since 99999
+instance
+  (Dioid e, Eq e, Ord a) =>
+  Higman.PreOrd (Labeled.AdjacencyMap e a)
+  where
+  divides = LabeledAdjacencyMap.isSubgraphOf
+
 -- labeled graph
 
 -- |
@@ -409,3 +509,15 @@ instance (Dioid e) => Monoid (Seq (Labeled.Graph e a)) where
 --
 -- @since 0.0.1
 instance (Dioid e) => Duoid.Normal (Labeled.Graph e a)
+
+-- | The subgraph order.
+--
+-- @since 99999
+instance (Dioid e, Eq e, Ord a) => LaxOrd (Labeled.Graph e a)
+
+-- | The subgraph order, since `Algebra.Graph.Class.overlay` is idempotent and
+--   commutative.
+--
+-- @since 99999
+instance (Dioid e, Eq e, Ord a) => Higman.PreOrd (Labeled.Graph e a) where
+  divides = LabeledGraph.isSubgraphOf
