@@ -73,6 +73,10 @@ genWriterTOverWriter genA =
   fmap WriterT . genRationalWriter $
     (,) <$> genA <*> Gen.integral (Range.constant 0 1)
 
+genExceptTOverRationalWriter ::
+  Hedgehog.Gen a -> Hedgehog.Gen (ExceptT String ((,) Rational) a)
+genExceptTOverRationalWriter = fmap ExceptT . genRationalWriter . genEither
+
 -- | `lift`, specialized to `ExceptT`.
 liftExceptT :: (Duoidal f) => f a -> ExceptT String f a
 liftExceptT = lift
@@ -94,6 +98,7 @@ main =
         Duoidal.validateNormal genExceptTOverWriter,
         Duoidal.validate genRationalWriterT,
         Duoidal.validate genWriterTOverWriter,
+        Duoidal.validateNormal genExceptTOverRationalWriter,
         Duoidal.validateEmbedding liftExceptT genEither,
         Duoidal.validateEmbedding liftWriterT genEither
       ]

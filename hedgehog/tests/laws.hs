@@ -136,6 +136,13 @@ main =
           . Range.linearFracFrom 0 0
           $ fromIntegral (maxBound :: Word64) + 1,
         Duoid.validate genExtendedRational,
+        -- `Rational`’s units differ, so this case shouldn’t allow `Normal`.
+        Duoid.validateNormal $
+          (,,,)
+            <$> genNatural
+            <*> genNatural
+            <*> genNatural
+            <*> genExtendedRational,
         Duoid.validateNormal $ Gen.word Range.linearBounded,
         Duoid.validateNormal $ Gen.word16 Range.linearBounded,
         Duoid.validateNormal $ Gen.word32 Range.linearBounded,
