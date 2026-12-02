@@ -13,6 +13,7 @@ import safe "base" Control.Category ((.))
 import safe "base" Data.Either (Either)
 import safe "base" Data.Function (($))
 import safe "base" Data.Functor (fmap, (<$>))
+import safe "base" Data.Ratio (Rational)
 import safe "base" Data.String (String)
 import safe "base" Numeric.Natural (Natural)
 import safe "base" System.IO (IO)
@@ -52,6 +53,26 @@ genExceptTOverWriter ::
 genExceptTOverWriter genA =
   fmap ExceptT $ (,) <$> Gen.integral (Range.constant 0 1) <*> genEither genA
 
+-- | Only 0 or 1, like `genWriterT`’s output. `Rational`’s units differ, so a
+--   writer of it isn’t normal.
+genRationalBit :: Hedgehog.Gen Rational
+genRationalBit = Gen.element [0, 1]
+
+genRationalWriterT ::
+  Hedgehog.Gen a -> Hedgehog.Gen (WriterT Rational (Either String) a)
+genRationalWriterT genA =
+  fmap WriterT . genEither $ (,) <$> genA <*> genRationalBit
+
+-- | A non-normal underlying functor.
+genRationalWriter :: Hedgehog.Gen a -> Hedgehog.Gen (Rational, a)
+genRationalWriter genA = (,) <$> genRationalBit <*> genA
+
+genWriterTOverWriter ::
+  Hedgehog.Gen a -> Hedgehog.Gen (WriterT Natural ((,) Rational) a)
+genWriterTOverWriter genA =
+  fmap WriterT . genRationalWriter $
+    (,) <$> genA <*> Gen.integral (Range.constant 0 1)
+
 -- | `lift`, specialized to `ExceptT`.
 liftExceptT :: (Duoidal f) => f a -> ExceptT String f a
 liftExceptT = lift
@@ -71,6 +92,8 @@ main =
       [ Duoidal.validateNormal genExceptT,
         Duoidal.validateNormal genWriterT,
         Duoidal.validateNormal genExceptTOverWriter,
+        Duoidal.validate genRationalWriterT,
+        Duoidal.validate genWriterTOverWriter,
         Duoidal.validateEmbedding liftExceptT genEither,
         Duoidal.validateEmbedding liftWriterT genEither
       ]
