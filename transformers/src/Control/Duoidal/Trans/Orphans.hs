@@ -97,7 +97,7 @@ instance (Semigroup e) => DuoidalTrans (ExceptT e) where
 -- |
 --
 -- @since 0.0.1
-instance (Semigroup e, Duoidal m) => Duoidal.Normal (ExceptT e m)
+instance (Semigroup e, Duoidal.Normal m) => Duoidal.Normal (ExceptT e m)
 
 -- |
 --

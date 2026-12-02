@@ -98,7 +98,7 @@ main =
         Duoidal.validateNormal genExceptTOverWriter,
         Duoidal.validate genRationalWriterT,
         Duoidal.validate genWriterTOverWriter,
-        Duoidal.validateNormal genExceptTOverRationalWriter,
+        Duoidal.validate genExceptTOverRationalWriter,
         Duoidal.validateEmbedding liftExceptT genEither,
         Duoidal.validateEmbedding liftWriterT genEither
       ]

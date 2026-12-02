@@ -619,7 +619,7 @@ instance (Duoid a, Duoid b, Duoid c, Duoid d) => Monoid (Seq (a, b, c, d)) where
 -- |
 --
 -- @since 0.0.1
-instance (Normal a, Normal b, Normal c, Duoid d) => Normal (a, b, c, d)
+instance (Normal a, Normal b, Normal c, Normal d) => Normal (a, b, c, d)
 
 -- | The product order.
 --

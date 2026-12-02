@@ -137,7 +137,7 @@ main =
           $ fromIntegral (maxBound :: Word64) + 1,
         Duoid.validate genExtendedRational,
         -- `Rational`’s units differ, so this case shouldn’t allow `Normal`.
-        Duoid.validateNormal $
+        Duoid.validate $
           (,,,)
             <$> genNatural
             <*> genNatural
