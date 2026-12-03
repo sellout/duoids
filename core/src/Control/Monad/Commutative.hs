@@ -15,22 +15,40 @@ where
 
 import "base" Control.Applicative (Applicative, pure, (<*>))
 import "base" Control.Category ((.))
-import "base" Control.Monad (Monad, ap, return, (>>=))
+import "base" Control.Monad (Monad, ap, guard, return, (=<<), (>>=))
 import "base" Control.Monad.Fail (MonadFail)
 import "base" Control.Monad.Fail qualified as Base (fail)
 import "base" Control.Monad.Fix (MonadFix)
 import "base" Control.Monad.Fix qualified as Base (mfix)
-import "base" Data.Eq (Eq)
+import "base" Data.Eq (Eq, (==))
 import "base" Data.Foldable (Foldable)
 import "base" Data.Function (($))
 import "base" Data.Functor (Functor)
-import "base" Data.Functor.Classes (Eq1, liftEq)
+import "base" Data.Functor.Classes
+  ( Eq1,
+    Ord1,
+    Read1,
+    Show1,
+    liftCompare,
+    liftEq,
+    liftReadListPrec,
+    liftReadListPrecDefault,
+    liftReadPrec,
+    liftShowsPrec,
+  )
 import "base" Data.Kind (Type)
-import "base" Data.Ord (Ord)
+import "base" Data.Ord (Ord, (>=))
 import "base" Data.Traversable (Traversable)
 import "base" GHC.Generics (Generic, Generic1)
-import "base" Text.Read (Read)
-import "base" Text.Show (Show)
+import "base" Text.Read
+  ( Lexeme (Ident, Punc),
+    Read,
+    lexP,
+    parens,
+    prec,
+    reset,
+  )
+import "base" Text.Show (Show, showChar, showParen, showString)
 
 -- | Commutative `Monad`s form a `Control.Duoidal.Duoidal` functor with
 --   themselves.
@@ -133,6 +151,49 @@ newtype Commutative f a = Commutative
 -- | @since 99999
 instance (Eq1 f) => Eq1 (Commutative f) where
   liftEq r (Commutative a) (Commutative b) = liftEq r a b
+
+-- | @since 99999
+instance (Ord1 f) => Ord1 (Commutative f) where
+  liftCompare c (Commutative a) (Commutative b) = liftCompare c a b
+
+-- | Agrees with the `Read` instance.
+--
+-- >>> import "base" Data.Functor.Classes (readsPrec1)
+-- >>> import "base" Data.Maybe (Maybe (Just))
+-- >>> import "base" Data.Char (Char)
+-- >>> import "base" Data.String (String)
+-- >>> let s = "Commutative {getCommutative = Just 'a'}"
+-- >>> readsPrec1 0 s :: [(Commutative Maybe Char, String)]
+-- [(Commutative {getCommutative = Just 'a'},"")]
+--
+-- @since 99999
+instance (Read1 f) => Read1 (Commutative f) where
+  liftReadPrec rp rl =
+    let expect l = guard . (l ==) =<< lexP
+     in parens . prec 11 $ do
+          expect $ Ident "Commutative"
+          expect $ Punc "{"
+          expect $ Ident "getCommutative"
+          expect $ Punc "="
+          a <- reset $ liftReadPrec rp rl
+          expect $ Punc "}"
+          pure $ Commutative a
+  liftReadListPrec = liftReadListPrecDefault
+
+-- | Agrees with the `Show` instance.
+--
+-- >>> import "base" Data.Functor.Classes (showsPrec1)
+-- >>> import "base" Data.Maybe (Maybe (Just))
+-- >>> showsPrec1 11 (Commutative (Just 'a')) ""
+-- "(Commutative {getCommutative = Just 'a'})"
+--
+-- @since 99999
+instance (Show1 f) => Show1 (Commutative f) where
+  liftShowsPrec sp sl d (Commutative a) =
+    showParen (d >= 11) $
+      showString "Commutative {getCommutative = "
+        . liftShowsPrec sp sl 0 a
+        . showChar '}'
 
 -- |
 --
