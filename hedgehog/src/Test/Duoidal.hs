@@ -12,6 +12,8 @@ module Test.Duoidal
     validateNormal,
     validateNormalWith,
     validateEmbedding,
+    validateCommutative,
+    validateHomomorphism,
   )
 where
 
@@ -27,7 +29,7 @@ import safe "base" Data.Functor (fmap, (<$>))
 import safe "base" Data.Proxy (Proxy (Proxy))
 import safe "base" Data.Semigroup ((<>))
 import safe "base" Data.String (String)
-import safe "base" Data.Tuple (fst, snd, uncurry)
+import safe "base" Data.Tuple (fst, snd, swap, uncurry)
 import safe "base" Data.Typeable (Typeable, showsTypeRep, typeRep)
 import safe "base" System.IO (IO)
 import safe "base" Text.Show (Show)
@@ -389,3 +391,91 @@ validateEmbedding embed genM =
           )
         ]
 {-# INLINEABLE validateEmbedding #-}
+
+-- | A property group that checks that a functor’s `Control.Duoidal.Sequential`
+--   is commutative: running two actions in either order gives the same result.
+--   The `Control.Duoidal.Duoidal` laws can’t tell this, since they also hold
+--   for non-commutative monads.
+--
+-- @since 99999
+validateCommutative ::
+  forall f.
+  ( Duoidal f,
+    forall x. (Eq x) => Eq (f x),
+    forall x. (Show x) => Show (f x),
+    Typeable f
+  ) =>
+  -- | generator
+  (forall x. Hedgehog.Gen x -> Hedgehog.Gen (f x)) ->
+  Hedgehog.Group
+validateCommutative genF =
+  let genFInt = genF $ Gen.int32 Range.linearBounded
+   in Hedgehog.Group
+        (Hedgehog.GroupName $ "Commutative " <> showType (Proxy :: Proxy f))
+        [ ( "commutativity",
+            propertyFromLaw
+              ( Law
+                  (==)
+                  (uncurry (liftM2 (,)))
+                  \(fa, fb) -> swap <$> liftM2 (,) fb fa
+              )
+              $ (,) <$> genFInt <*> genFInt
+          )
+        ]
+{-# INLINEABLE validateCommutative #-}
+
+-- | A property group that checks that a natural transformation is a
+--   homomorphism of duoidal functors: it preserves both units and both
+--   products.
+--
+-- @since 99999
+validateHomomorphism ::
+  forall m n.
+  ( Duoidal m,
+    Duoidal n,
+    forall x. (Eq x) => Eq (n x),
+    forall x. (Show x) => Show (m x),
+    Typeable m,
+    Typeable n
+  ) =>
+  -- | homomorphism
+  (forall x. m x -> n x) ->
+  -- | generator
+  (forall x. Hedgehog.Gen x -> Hedgehog.Gen (m x)) ->
+  Hedgehog.Group
+validateHomomorphism hom genM =
+  let genInt = Gen.int32 Range.linearBounded
+      genMInt = genM genInt
+   in Hedgehog.Group
+        ( Hedgehog.GroupName $
+            "Homomorphism "
+              <> showType (Proxy :: Proxy m)
+              <> " → "
+              <> showType (Proxy :: Proxy n)
+        )
+        [ ( "Parallel unit",
+            propertyFromLaw (Law (==) (hom . pure) pure) genInt
+          ),
+          ( "Sequential unit",
+            propertyFromLaw (Law (==) (hom . return) return) genInt
+          ),
+          ( "Parallel product",
+            propertyFromLaw
+              ( Law
+                  (==)
+                  (hom . uncurry (liftA2 (,)))
+                  \(ma, mb) -> liftA2 (,) (hom ma) (hom mb)
+              )
+              $ (,) <$> genMInt <*> genMInt
+          ),
+          ( "Sequential product",
+            propertyFromLaw
+              ( Law
+                  (==)
+                  (hom . uncurry (liftM2 (,)))
+                  \(ma, mb) -> liftM2 (,) (hom ma) (hom mb)
+              )
+              $ (,) <$> genMInt <*> genMInt
+          )
+        ]
+{-# INLINEABLE validateHomomorphism #-}

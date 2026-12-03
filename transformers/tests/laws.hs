@@ -141,6 +141,10 @@ liftIdentityT = lift
 liftMaybeT :: (Duoidal f) => f a -> MaybeT f a
 liftMaybeT = lift
 
+-- | `lift`, specialized to `ReaderT`.
+liftReaderT :: (Duoidal f) => f a -> ReaderT Bool f a
+liftReaderT = lift
+
 -- | `lift`, specialized to `WriterT`.
 liftWriterT :: (Duoidal f) => f a -> WriterT Natural f a
 liftWriterT = lift
@@ -169,5 +173,15 @@ main =
         Duoidal.validateEmbedding liftExceptT genEither,
         Duoidal.validateEmbedding liftWriterT genEither,
         Duoidal.validateEmbedding liftIdentityT genEither,
-        Duoidal.validateEmbedding liftMaybeT genEither
+        Duoidal.validateEmbedding liftMaybeT genEither,
+        Duoidal.validateHomomorphism liftExceptT genEither,
+        Duoidal.validateHomomorphism liftWriterT genEither,
+        Duoidal.validateHomomorphism liftIdentityT genEither,
+        Duoidal.validateHomomorphism liftMaybeT genEither,
+        Duoidal.validateHomomorphism liftReaderT genEither,
+        Duoidal.validateHomomorphism liftExceptT genRationalWriter,
+        Duoidal.validateHomomorphism liftWriterT genRationalWriter,
+        Duoidal.validateHomomorphism liftIdentityT genRationalWriter,
+        Duoidal.validateHomomorphism liftMaybeT genRationalWriter,
+        Duoidal.validateHomomorphism liftReaderT genRationalWriter
       ]
