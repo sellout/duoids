@@ -1,4 +1,5 @@
-{-# LANGUAGE Safe #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE Trustworthy #-}
 
 -- |
 -- Copyright: 2024 Greg Pfeil
@@ -12,15 +13,29 @@ module Data.Monoid.Commutative
   )
 where
 
-import "base" Data.Eq (Eq)
-import "base" Data.Foldable (Foldable)
-import "base" Data.Functor (Functor)
-import "base" Data.Kind (Type)
-import "base" Data.Ord (Ord)
-import "base" Data.Traversable (Traversable)
-import "base" GHC.Generics (Generic, Generic1)
-import "base" Text.Read (Read)
-import "base" Text.Show (Show)
+import safe "base" Data.Eq (Eq)
+import safe "base" Data.Foldable (Foldable)
+import safe "base" Data.Functor (Functor)
+import safe "base" Data.Kind (Type)
+import safe "base" Data.Monoid (Monoid)
+import safe "base" Data.Ord (Ord)
+import safe "base" Data.Semigroup (Semigroup)
+import safe "base" Data.Traversable (Traversable)
+import safe "base" GHC.Generics (Generic, Generic1)
+import safe "base" Text.Read (Read)
+import safe "base" Text.Show (Show)
+import "newtype" Control.Newtype (Newtype)
+import safe "base" Prelude
+  ( Bounded,
+    Enum,
+    Floating,
+    Fractional,
+    Integral,
+    Num,
+    Real,
+    RealFloat,
+    RealFrac,
+  )
 
 -- | A commutative `Monoid` forms a `Data.Duoid.Duoid` with itself.
 --
@@ -79,3 +94,30 @@ newtype Comm a = Comm a
       -- @since 0.0.1
       Traversable
     )
+  deriving newtype
+    ( -- | @since 99999
+      Bounded,
+      -- | @since 99999
+      Enum,
+      -- | @since 99999
+      Floating,
+      -- | @since 99999
+      Fractional,
+      -- | @since 99999
+      Integral,
+      -- | @since 99999
+      Monoid,
+      -- | @since 99999
+      Num,
+      -- | @since 99999
+      Real,
+      -- | @since 99999
+      RealFloat,
+      -- | @since 99999
+      RealFrac,
+      -- | @since 99999
+      Semigroup
+    )
+
+-- | @since 99999
+instance Newtype (Comm a) a

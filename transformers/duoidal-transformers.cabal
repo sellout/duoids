@@ -171,6 +171,7 @@ library
     -- TODO: Narrow to the first release with `Control.Monad.Commutative` when
     --       it’s cut.
     duoids ^>= {0.0.1, 0.1.0},
+    newtype,
     transformers ^>= {0.6.1},
   exposed-modules:
     Control.Duoidal.Trans.Class
