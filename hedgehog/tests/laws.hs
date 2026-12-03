@@ -31,10 +31,8 @@ import safe "base" Data.Word (Word64)
 import safe "base" GHC.Real (infinity)
 import safe "base" Numeric.Natural (Natural)
 import safe "base" System.IO (IO)
-import safe "duoids" Control.Duoidal qualified as Duoidal
-  ( Commutative (Commutative),
-  )
-import safe "duoids" Data.Duoid (Comm (Comm))
+import safe "duoids" Control.Monad.Commutative (Commutative (Commutative))
+import safe "duoids" Data.Monoid.Commutative (Comm (Comm))
 import safe "duoids-hedgehog" Test.Duoid qualified as Duoid
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
 import safe "duoids-hedgehog" Test.Gen qualified as TestGen
@@ -173,7 +171,7 @@ main =
         Duoidal.validateNormal genEither,
         Duoidal.validateNormal TestGen.maybe,
         Duoidal.validateNormal $ fmap Identity,
-        Duoidal.validateNormal $ fmap Duoidal.Commutative . TestGen.maybe,
+        Duoidal.validateNormal $ fmap Commutative . TestGen.maybe,
         Duoidal.validateNormal $ \genA -> (:+) <$> genA <*> genA,
         Duoidal.validateNormal $ fmap Down,
         Duoidal.validateNormal $ fmap Monoid.Dual,

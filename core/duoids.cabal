@@ -172,8 +172,10 @@ library
     Control.Duoidal.Do
     Control.Duoidal.Either
     Control.Duoidal.Laws
+    Control.Monad.Commutative
     Data.Duoid
     Data.Duoid.Laws
+    Data.Monoid.Commutative
     Data.Semigroup.Higman
   other-modules:
     Control.Duoidal.Async

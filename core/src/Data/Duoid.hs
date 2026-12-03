@@ -26,7 +26,6 @@ module Data.Duoid
     sfoldMap,
     LaxOrd,
     laxLE,
-    Comm (Comm),
     rationalLE,
   )
 where
@@ -55,6 +54,7 @@ import "base" GHC.Real (infinity)
 import "base" Numeric.Natural (Natural)
 import "base" Text.Read (Read)
 import "base" Text.Show (Show)
+import "this" Data.Monoid.Commutative (Comm (Comm))
 import "base" Prelude (Bounded, Integral, Num, maxBound, minBound, (+))
 
 -- $setup
@@ -186,15 +186,6 @@ pfoldMap f = getPar . foldMap (Par . f)
 -- @since 99999
 sfoldMap :: (Foldable t, Duoid d) => (a -> d) -> t a -> d
 sfoldMap f = getSeq . foldMap (Seq . f)
-
--- | A commutative `Monoid` forms a `Duoid` with itself.
---
---  __NB__: Be careful not to wrap a non-commutative `Monoid` with this newtype.
---
--- @since 0.0.1
-type Comm :: Type -> Type
-newtype Comm a = Comm a
-  deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
 
 -- |
 --
