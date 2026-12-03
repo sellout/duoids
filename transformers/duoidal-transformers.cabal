@@ -171,7 +171,6 @@ library
     transformers ^>= {0.6.1},
   exposed-modules:
     Control.Duoidal.Trans.Class
-    Control.Duoidal.Trans.Orphans
 
 test-suite laws
   import: defaults

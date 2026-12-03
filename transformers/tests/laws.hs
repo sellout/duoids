@@ -18,7 +18,6 @@ import safe "base" Data.String (String)
 import safe "base" Numeric.Natural (Natural)
 import safe "base" System.IO (IO)
 import safe "duoidal-transformers" Control.Duoidal.Trans.Class (lift)
-import safe "duoidal-transformers" Control.Duoidal.Trans.Orphans ()
 import safe "duoids" Control.Duoidal (Duoidal)
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
 import "hedgehog" Hedgehog qualified
