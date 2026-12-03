@@ -30,6 +30,7 @@ import "base" Data.Function (const, ($))
 import "base" Data.Functor (fmap)
 import "base" Data.Functor.Compose (Compose (Compose), getCompose)
 import "base" Data.Kind (Constraint, Type)
+import "base" Data.Maybe (Maybe (Nothing), fromMaybe, isNothing, maybe)
 import "base" Data.Semigroup (Semigroup)
 import "duoids" Control.Duoidal
   ( Duoidal,
@@ -37,6 +38,7 @@ import "duoids" Control.Duoidal
     LaxOrd1,
     Parallel (Parallel),
     Sequential (Sequential),
+    ap,
     getParallel,
     getSequential,
     liftA2,
@@ -44,12 +46,19 @@ import "duoids" Control.Duoidal
     liftLaxLE,
     pure,
     return,
+    (<*>),
     (=<<),
   )
 import "duoids" Control.Duoidal qualified as Duoidal
 import "duoids" Data.Duoid (Duoid, LaxOrd, laxLE, sempty, (>->), (|-|))
 import "duoids" Data.Duoid qualified as Duoid (Normal)
 import "transformers" Control.Monad.Trans.Except (ExceptT (ExceptT), runExceptT)
+import "transformers" Control.Monad.Trans.Identity
+  ( IdentityT (IdentityT),
+    runIdentityT,
+  )
+import "transformers" Control.Monad.Trans.Maybe (MaybeT (MaybeT), runMaybeT)
+import "transformers" Control.Monad.Trans.Reader (ReaderT (ReaderT), runReaderT)
 import "transformers" Control.Monad.Trans.Writer (WriterT (WriterT), runWriterT)
 import "base" Prelude (error)
 
@@ -201,6 +210,189 @@ instance
   liftLaxLE r (ExceptT x) (ExceptT y) =
     liftLaxLE (liftLaxLE r) x y
       || not (null y) && all isLeft y && all (\a -> all (liftLaxLE r a) y) x
+
+-- | The `Parallel` version of `Base.<*>` defined for a common transformer
+--   shape.
+liftedAp ::
+  (Duoidal m, Applicative f) =>
+  (forall x. m (f x) -> t m x) ->
+  (forall x. t m x -> m (f x)) ->
+  Parallel (t m) (a -> b) ->
+  Parallel (t m) a ->
+  Parallel (t m) b
+liftedAp trans runTrans f a =
+  Parallel . trans . getParallel . getCompose $
+    Compose (Parallel . runTrans $ getParallel f)
+      Base.<*> Compose (Parallel . runTrans $ getParallel a)
+
+-- `IdentityT`
+
+-- | @since 99999
+instance (Duoidal m) => Applicative (Parallel (IdentityT m)) where
+  pure = Parallel . lift . pure
+  Parallel (IdentityT f) <*> Parallel (IdentityT a) =
+    Parallel . IdentityT $ f <*> a
+
+-- | @since 99999
+instance (Duoidal m) => Applicative (Sequential (IdentityT m)) where
+  pure = Sequential . lift . return
+  Sequential (IdentityT f) <*> Sequential (IdentityT a) =
+    Sequential . IdentityT $ ap f a
+
+-- | @since 99999
+instance (Duoidal m) => Monad (Sequential (IdentityT m)) where
+  Sequential (IdentityT m) >>= k =
+    Sequential . IdentityT $ runIdentityT . getSequential . k =<< m
+
+-- | @since 99999
+instance
+  (MonadFail (Sequential m), Duoidal m) =>
+  MonadFail (Sequential (IdentityT m))
+  where
+  fail = Sequential . IdentityT . Duoidal.fail
+
+-- | @since 99999
+instance
+  (MonadFix (Sequential m), Duoidal m) =>
+  MonadFix (Sequential (IdentityT m))
+  where
+  mfix f =
+    Sequential . IdentityT . Duoidal.mfix $ runIdentityT . getSequential . f
+
+-- | @since 99999
+instance (Duoidal.Normal m) => Duoidal.Normal (IdentityT m)
+
+-- | The underlying functor’s order.
+--
+-- @since 99999
+instance (LaxOrd1 m) => LaxOrd1 (IdentityT m) where
+  liftLaxLE r (IdentityT a) (IdentityT b) = liftLaxLE r a b
+
+-- | @since 99999
+instance DuoidalTrans IdentityT where
+  lift = IdentityT
+
+-- | @since 99999
+instance NormalTrans IdentityT
+
+-- `MaybeT`
+
+-- | @since 99999
+instance (Duoidal m) => Applicative (Parallel (MaybeT m)) where
+  pure = Parallel . lift . pure
+  (<*>) = liftedAp MaybeT runMaybeT
+
+-- | @since 99999
+instance (Duoidal m) => Applicative (Sequential (MaybeT m)) where
+  pure = Sequential . lift . return
+  (<*>) = Base.ap
+
+-- | @since 99999
+instance (Duoidal m) => Monad (Sequential (MaybeT m)) where
+  Sequential (MaybeT m) >>= k =
+    Sequential . MaybeT $
+      maybe (return Nothing) (runMaybeT . getSequential . k) =<< m
+
+-- | As with transformers’ @`MonadFail` (`MaybeT` m)@, failure is `Nothing`,
+--   whatever the underlying functor.
+--
+-- @since 99999
+instance (Duoidal m) => MonadFail (Sequential (MaybeT m)) where
+  fail _ = Sequential . MaybeT $ return Nothing
+
+-- | As with transformers’ @`MonadFix` (`MaybeT` m)@, using the result of an
+--   action that produces `Nothing` is an error.
+--
+-- @since 99999
+instance
+  (MonadFix (Sequential m), Duoidal m) =>
+  MonadFix (Sequential (MaybeT m))
+  where
+  mfix f =
+    Sequential . MaybeT . Duoidal.mfix $
+      runMaybeT
+        . getSequential
+        . f
+        . fromMaybe
+          ( error
+              "mfix (MaybeT): inner computation returned Nothing"
+          )
+
+-- | @since 99999
+instance (Duoidal.Normal m) => Duoidal.Normal (MaybeT m)
+
+-- | The underlying functor’s order, with `Maybe`’s order on its results, plus
+--   the same extra case as `ExceptT`’s: @`liftLaxLE` r x y@ is also
+--   `Data.Bool.True` when every result in @y@ is `Nothing` and every result in
+--   @x@ is below every result in @y@.
+--
+-- @since 99999
+instance (Foldable m, LaxOrd1 m) => LaxOrd1 (MaybeT m) where
+  liftLaxLE r (MaybeT x) (MaybeT y) =
+    liftLaxLE (liftLaxLE r) x y
+      || not (null y) && all isNothing y && all (\a -> all (liftLaxLE r a) y) x
+
+-- | @since 99999
+instance DuoidalTrans MaybeT where
+  lift = MaybeT . fmap pure
+
+-- | @since 99999
+instance NormalTrans MaybeT
+
+-- `ReaderT`
+--
+-- It has no `LaxOrd1` instance, since that would compare functions.
+
+-- | @since 99999
+instance DuoidalTrans (ReaderT r) where
+  lift = ReaderT . const
+
+-- | @since 99999
+instance NormalTrans (ReaderT r)
+
+-- | @since 99999
+instance (Duoidal m) => Applicative (Parallel (ReaderT r m)) where
+  pure = Parallel . lift . pure
+  Parallel (ReaderT f) <*> Parallel (ReaderT v) =
+    Parallel . ReaderT $ \x ->
+      getParallel $ Parallel (f x) Base.<*> Parallel (v x)
+
+-- | @since 99999
+instance (Duoidal m) => Applicative (Sequential (ReaderT r m)) where
+  pure = Sequential . lift . return
+  Sequential (ReaderT f) <*> Sequential (ReaderT v) =
+    Sequential . ReaderT $ \x ->
+      getSequential $ Sequential (f x) Base.<*> Sequential (v x)
+
+-- | @since 99999
+instance (Duoidal m) => Monad (Sequential (ReaderT r m)) where
+  Sequential (ReaderT m) >>= k = Sequential . ReaderT $ \x ->
+    getSequential $
+      Sequential (m x) Base.>>= \y ->
+        Sequential $ runReaderT (getSequential $ k y) x
+
+-- | @since 99999
+instance
+  (MonadFail (Sequential m), Duoidal m) =>
+  MonadFail (Sequential (ReaderT r m))
+  where
+  fail = Sequential . ReaderT . const . Duoidal.fail
+
+-- | @since 99999
+instance
+  (MonadFix (Sequential m), Duoidal m) =>
+  MonadFix (Sequential (ReaderT r m))
+  where
+  mfix f =
+    Sequential . ReaderT $ \r ->
+      Duoidal.mfix $ \a -> runReaderT (getSequential $ f a) r
+
+-- | @since 99999
+instance (DuoidalIO m) => DuoidalIO (ReaderT r m) where
+  liftIO = lift . liftIO
+
+-- | @since 99999
+instance (Duoidal.Normal m) => Duoidal.Normal (ReaderT r m)
 
 -- |
 --
