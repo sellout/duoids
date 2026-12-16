@@ -33,6 +33,7 @@ import "hedgehog" Hedgehog.Internal.Property qualified as Hedgehog
   ( GroupName (GroupName),
   )
 import "hedgehog" Hedgehog.Range qualified as Range
+import safe "this" Test.Gen qualified as TestGen
 
 showType :: (Typeable a) => proxy a -> String
 showType a =
@@ -61,7 +62,7 @@ validate ::
   Hedgehog.Gen e ->
   Hedgehog.Group
 validate genE =
-  let genPiece = Gen.maybe genE
+  let genPiece = TestGen.maybe genE
       divisible = do
         u0 <- Hedgehog.forAll genPiece
         pieces <-

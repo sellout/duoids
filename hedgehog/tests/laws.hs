@@ -37,6 +37,7 @@ import safe "duoids" Control.Duoidal qualified as Duoidal
 import safe "duoids" Data.Duoid (Comm (Comm))
 import safe "duoids-hedgehog" Test.Duoid qualified as Duoid
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
+import safe "duoids-hedgehog" Test.Gen qualified as TestGen
 import safe "duoids-hedgehog" Test.Semigroup.Higman qualified as Higman
 import "hedgehog" Hedgehog qualified
 import "hedgehog" Hedgehog.Gen qualified as Gen
@@ -170,14 +171,14 @@ main =
             <*> genExtendedRational,
         -- Sequencing stops at the first error, so interchange can drop some.
         Duoidal.validateNormal genEither,
-        Duoidal.validateNormal Gen.maybe,
+        Duoidal.validateNormal TestGen.maybe,
         Duoidal.validateNormal $ fmap Identity,
-        Duoidal.validateNormal $ fmap Duoidal.Commutative . Gen.maybe,
+        Duoidal.validateNormal $ fmap Duoidal.Commutative . TestGen.maybe,
         Duoidal.validateNormal $ \genA -> (:+) <$> genA <*> genA,
         Duoidal.validateNormal $ fmap Down,
         Duoidal.validateNormal $ fmap Monoid.Dual,
-        Duoidal.validateNormal $ fmap Monoid.First . Gen.maybe,
-        Duoidal.validateNormal $ fmap Monoid.Last . Gen.maybe,
+        Duoidal.validateNormal $ fmap Monoid.First . TestGen.maybe,
+        Duoidal.validateNormal $ fmap Monoid.Last . TestGen.maybe,
         Duoidal.validateNormal $ fmap Monoid.Product,
         Duoidal.validateNormal $ fmap Monoid.Sum,
         Duoidal.validateNormal $ fmap Semigroup.First,
@@ -196,7 +197,7 @@ main =
         Duoidal.validateNormal $ fmap Monoid.Ap . genEither,
         Duoidal.validateNormal $ fmap Monoid.Ap . genWriter,
         Duoidal.validate $ fmap Monoid.Ap . genRationalWriter,
-        Duoid.validateNormal $ Monoid.Ap <$> Gen.maybe genBit,
+        Duoid.validateNormal $ Monoid.Ap <$> TestGen.maybe genBit,
         Duoid.validateNormal $ Monoid.Ap <$> genEither genBit,
         Duoid.validateNormal $ Monoid.Ap <$> genWriter genBit,
         Duoid.validate $ Monoid.Ap <$> genEither genExtendedRational,
@@ -216,11 +217,11 @@ main =
         Higman.validate $ Monoid.Any <$> Gen.bool,
         Higman.validate $ Monoid.All <$> Gen.bool,
         Higman.validate $ Gen.enumBounded @_ @Ordering,
-        Higman.validate $ Gen.maybe genString,
+        Higman.validate $ TestGen.maybe genString,
         Higman.validate $ Semigroup.First <$> genSmallNatural,
         Higman.validate $ Semigroup.Last <$> genSmallNatural,
-        Higman.validate $ Monoid.First <$> Gen.maybe genSmallNatural,
-        Higman.validate $ Monoid.Last <$> Gen.maybe genSmallNatural,
+        Higman.validate $ Monoid.First <$> TestGen.maybe genSmallNatural,
+        Higman.validate $ Monoid.Last <$> TestGen.maybe genSmallNatural,
         Higman.validate $ Monoid.Dual <$> genString,
         Higman.validate $ Down <$> genString,
         Higman.validate $ Identity <$> genString,
