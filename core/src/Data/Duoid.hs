@@ -20,6 +20,10 @@ module Data.Duoid
     sempty,
     (|-|),
     (>->),
+    pfold,
+    sfold,
+    pfoldMap,
+    sfoldMap,
     LaxOrd,
     laxLE,
     Comm (Comm),
@@ -31,7 +35,7 @@ import "base" Control.Applicative (liftA2)
 import "base" Control.Category ((.))
 import "base" Data.Bool (Bool, bool, (&&), (||))
 import "base" Data.Eq (Eq, (/=), (==))
-import "base" Data.Foldable (Foldable)
+import "base" Data.Foldable (Foldable, foldMap)
 import "base" Data.Function (const, ($))
 import "base" Data.Functor (Functor)
 import "base" Data.Kind (Constraint, Type)
@@ -156,6 +160,32 @@ x |-| y = getPar (Par x <> Par y)
 -- @since 0.0.1
 (>->) :: (Duoid a) => a -> a -> a
 x >-> y = getSeq (Seq x <> Seq y)
+
+-- | Combines the elements of a structure with `|-|`.
+--
+-- @since 99999
+pfold :: (Foldable t, Duoid a) => t a -> a
+pfold = getPar . foldMap Par
+
+-- | Combines the elements of a structure with `>->`.
+--
+-- @since 99999
+sfold :: (Foldable t, Duoid a) => t a -> a
+sfold = getSeq . foldMap Seq
+
+-- | Maps each element of a structure into a `Duoid`, and combines the results
+--   with `|-|`.
+--
+-- @since 99999
+pfoldMap :: (Foldable t, Duoid d) => (a -> d) -> t a -> d
+pfoldMap f = getPar . foldMap (Par . f)
+
+-- | Maps each element of a structure into a `Duoid`, and combines the results
+--   with `>->`.
+--
+-- @since 99999
+sfoldMap :: (Foldable t, Duoid d) => (a -> d) -> t a -> d
+sfoldMap f = getSeq . foldMap (Seq . f)
 
 -- | A commutative `Monoid` forms a `Duoid` with itself.
 --

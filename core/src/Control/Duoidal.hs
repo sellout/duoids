@@ -107,6 +107,7 @@ module Control.Duoidal
     pure,
     traverse,
     traverse_,
+    filterM,
     for,
     for_,
     sequenceA,
@@ -135,6 +136,7 @@ module Control.Duoidal
     liftM3,
     mapM,
     mapM_,
+    filterM',
     forM,
     forM_,
     sequence,
@@ -180,6 +182,7 @@ import "base" Control.Category (id, (.))
 import "base" Control.Monad (Monad)
 import "base" Control.Monad qualified as Base
   ( ap,
+    filterM,
     forever,
     join,
     liftM2,
@@ -518,6 +521,30 @@ traverse_ f = getParallel . Base.traverse_ (Parallel . f)
 -- @since 0.0.1
 mapM_ :: (Foldable t, Duoidal f) => (a -> f b) -> t a -> f ()
 mapM_ f = getSequential . Base.traverse_ (Sequential . f)
+
+-- | The `Parallel` version of `Base.filterM`.
+--
+--  __NOTE__: The definition in base is a bit idiosyncratic – it’s suffixed with
+--            an @M@, but only requires `Applicative`, so here we give it
+--            `Parallel` semantics (because that is usually what you’d want with
+--            a drop-in replacement). The `Sequential` version is named
+--            `filterM'`.
+--
+-- @since 99999
+filterM :: (Duoidal m) => (a -> m Bool) -> [a] -> m [a]
+filterM f = getParallel . Base.filterM (Parallel . f)
+
+-- | The `Sequential` version of `Base.filterM`.
+--
+--  __TODO__: Come up with a convention for cases like this where there’s no
+--            existing `Monad`-constrained name, and the
+--            `Applicative`-constrained name uses the @M@ suffix. We could
+--            rename the `Parallel` version to `filterA` (but that means the
+--            “drop-in replacement” would default to `Sequential` semantics).
+--
+-- @since 99999
+filterM' :: (Duoidal m) => (a -> m Bool) -> [a] -> m [a]
+filterM' f = getSequential . Base.filterM (Sequential . f)
 
 -- | The `Parallel` `Applicative` version of `Base.for`.
 --
