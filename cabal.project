@@ -37,6 +37,11 @@ if impl(ghc == 9.4.1)
     -- versions, so use the `Cabal` that ships with it.
     any.Cabal installed,
 
+constraints:
+  -- Cabal 3.10.3 allows Win32 >= 2.3.0.0, but imports
+  -- "System.Win32.Info.Version", which arrived in Win32 2.5.0.0.
+  any.Win32 >= 2.5.0.0,
+
 tests: True
 
 constraints:

@@ -1,5 +1,5 @@
--- __NB__: `custom-setup` doesn’t have any way to specify extensions or options,
---         so any we want need to be specified here.
+-- __NOTE__: `custom-setup` doesn’t have any way to specify extensions or
+--           options, so any we want need to be specified here.
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE PackageImports #-}
 {-# LANGUAGE Unsafe #-}
