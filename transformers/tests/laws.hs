@@ -1,4 +1,6 @@
 {-# LANGUAGE Trustworthy #-}
+-- Comparing and showing `ReaderT` needs instances for it.
+{-# OPTIONS_GHC -Wno-orphans #-}
 
 -- |
 -- Copyright: 2026 Greg Pfeil
@@ -10,22 +12,29 @@ where
 
 import safe "base" Control.Applicative ((<*>))
 import safe "base" Control.Category ((.))
+import safe "base" Data.Bool (Bool (False, True), bool, (&&))
 import safe "base" Data.Either (Either)
+import safe "base" Data.Eq (Eq, (==))
 import safe "base" Data.Function (($))
 import safe "base" Data.Functor (fmap, (<$>))
+import safe "base" Data.Ord ((>))
 import safe "base" Data.Ratio (Rational)
 import safe "base" Data.String (String)
 import safe "base" Numeric.Natural (Natural)
 import safe "base" System.IO (IO)
+import safe "base" Text.Show (Show, showParen, showString, showsPrec)
 import safe "duoidal-transformers" Control.Duoidal.Trans.Class (lift)
-import safe "duoidal-transformers" Control.Duoidal.Trans.Orphans ()
-import safe "duoids" Control.Duoidal (Duoidal)
+import safe "duoids" Control.Duoidal (Duoidal, LaxOrd1, liftLaxLE)
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
+import safe "duoids-hedgehog" Test.Gen qualified as TestGen
 import "hedgehog" Hedgehog qualified
 import "hedgehog" Hedgehog.Gen qualified as Gen
 import safe "hedgehog" Hedgehog.Main qualified as Hedgehog
 import "hedgehog" Hedgehog.Range qualified as Range
 import safe "transformers" Control.Monad.Trans.Except (ExceptT (ExceptT))
+import safe "transformers" Control.Monad.Trans.Identity (IdentityT (IdentityT))
+import safe "transformers" Control.Monad.Trans.Maybe (MaybeT (MaybeT))
+import safe "transformers" Control.Monad.Trans.Reader (ReaderT (ReaderT))
 import safe "transformers" Control.Monad.Trans.Writer (WriterT (WriterT))
 
 -- | Never empty, since an empty error can hide that two were combined.
@@ -77,9 +86,60 @@ genExceptTOverRationalWriter ::
   Hedgehog.Gen a -> Hedgehog.Gen (ExceptT String ((,) Rational) a)
 genExceptTOverRationalWriter = fmap ExceptT . genRationalWriter . genEither
 
+genIdentityT :: Hedgehog.Gen a -> Hedgehog.Gen (IdentityT (Either String) a)
+genIdentityT = fmap IdentityT . genEither
+
+genMaybeT :: Hedgehog.Gen a -> Hedgehog.Gen (MaybeT (Either String) a)
+genMaybeT = fmap MaybeT . genEither . TestGen.maybe
+
+-- | Over a writer, whose output a `Nothing` can skip.
+genMaybeTOverWriter :: Hedgehog.Gen a -> Hedgehog.Gen (MaybeT ((,) Natural) a)
+genMaybeTOverWriter genA =
+  fmap MaybeT $
+    (,) <$> Gen.integral (Range.constant 0 1) <*> TestGen.maybe genA
+
+-- | Compares the results at both environments.
+instance (Eq (m a)) => Eq (ReaderT Bool m a) where
+  ReaderT f == ReaderT g = f False == g False && f True == g True
+
+-- | Shows the results at both environments, as an argument to `bool`.
+instance (Show (m a)) => Show (ReaderT Bool m a) where
+  showsPrec d (ReaderT f) =
+    showParen (d > 10) $
+      showString "ReaderT (bool "
+        . showsPrec 11 (f False)
+        . showString " "
+        . showsPrec 11 (f True)
+        . showString ")"
+
+-- | The underlying order at both environments.
+laxLEReaderT ::
+  (LaxOrd1 m, Eq a) =>
+  ReaderT Bool m a ->
+  ReaderT Bool m a ->
+  Bool
+laxLEReaderT (ReaderT f) (ReaderT g) =
+  liftLaxLE (==) (f False) (g False) && liftLaxLE (==) (f True) (g True)
+
+-- | An action that can differ in each environment.
+genReaderT ::
+  (Hedgehog.Gen a -> Hedgehog.Gen (m a)) ->
+  Hedgehog.Gen a ->
+  Hedgehog.Gen (ReaderT Bool m a)
+genReaderT genM genA =
+  (\x y -> ReaderT $ bool x y) <$> genM genA <*> genM genA
+
 -- | `lift`, specialized to `ExceptT`.
 liftExceptT :: (Duoidal f) => f a -> ExceptT String f a
 liftExceptT = lift
+
+-- | `lift`, specialized to `IdentityT`.
+liftIdentityT :: (Duoidal f) => f a -> IdentityT f a
+liftIdentityT = lift
+
+-- | `lift`, specialized to `MaybeT`.
+liftMaybeT :: (Duoidal f) => f a -> MaybeT f a
+liftMaybeT = lift
 
 -- | `lift`, specialized to `WriterT`.
 liftWriterT :: (Duoidal f) => f a -> WriterT Natural f a
@@ -99,6 +159,15 @@ main =
         Duoidal.validate genRationalWriterT,
         Duoidal.validate genWriterTOverWriter,
         Duoidal.validate genExceptTOverRationalWriter,
+        Duoidal.validateNormal genIdentityT,
+        Duoidal.validate $ fmap IdentityT . genRationalWriter,
+        Duoidal.validateNormal genMaybeT,
+        Duoidal.validateNormal genMaybeTOverWriter,
+        Duoidal.validate $ fmap MaybeT . genRationalWriter . TestGen.maybe,
+        Duoidal.validateNormalWith laxLEReaderT $ genReaderT genEither,
+        Duoidal.validateWith laxLEReaderT $ genReaderT genRationalWriter,
         Duoidal.validateEmbedding liftExceptT genEither,
-        Duoidal.validateEmbedding liftWriterT genEither
+        Duoidal.validateEmbedding liftWriterT genEither,
+        Duoidal.validateEmbedding liftIdentityT genEither,
+        Duoidal.validateEmbedding liftMaybeT genEither
       ]
