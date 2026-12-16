@@ -44,7 +44,7 @@ and this project adheres to the [Haskell Package Versioning Policy](https://pvp.
 
 - initial release of this package
 
-<!-- NB: The version on the left is the Haskell package version (PVP), the version on the right is the repo (tag) version (SemVer). Their only relationship is that a change of any severity on the left implies a change of at least that severity on the right. -->
+<!-- NOTE: The version on the left is the Haskell package version (PVP), the version on the right is the repo (tag) version (SemVer). Their only relationship is that a change of any severity on the left implies a change of at least that severity on the right. -->
 
 [0.1.0.0]: https://github.com/sellout/duoids/compare/v0.1.0...v1.0.0
 [0.0.1.0]: https://github.com/sellout/duoids/releases/tag/v0.1.0

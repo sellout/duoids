@@ -10,7 +10,7 @@ Duoids are a lesser-known algebraic structure that relate two monoids. The most 
 
 What duoids offer there is an abstraction over the sequential (`Either` and `IO`) and parallel (`Validation` and `Concurrently`) behaviors. Since it has a coherent relationship
 
-A duoidal category (also known as "2-monoidal categories" and "2-fold monoidal categories") is a category with two monoidal structures related by an interchange law.
+A duoidal category (also known as “2-monoidal categories” and “2-fold monoidal categories”) is a category with two monoidal structures related by an interchange law.
 
 A braided monoidal category is a duoidal category where the two monoidal structures coincide:
 
