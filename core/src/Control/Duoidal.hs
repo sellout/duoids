@@ -158,7 +158,6 @@ module Control.Duoidal
     sequentialPure,
 
     -- * duoids from commutative `Monad`s
-    Commutative (Commutative, getCommutative),
     commutativeAp,
   )
 where
@@ -232,6 +231,7 @@ import "base" System.IO (IO)
 import "base" Text.Read (Read)
 import "base" Text.Show (Show)
 import "this" Control.Duoidal.Async qualified as Async
+import "this" Control.Monad.Commutative (Commutative)
 import "this" Data.Duoid
   ( Duoid,
     LaxOrd,
@@ -751,68 +751,6 @@ sequentialMfix :: (MonadFix f) => (a -> Sequential f a) -> Sequential f a
 sequentialMfix f = Sequential . Base.mfix $ getSequential . f
 
 -- INSTANCES
-
--- | Commutative `Monad`s form a duoid with themselves.
---
---   You can use this with @DerivingVia@ to create instances for your own
---   commutative `Monad`s.
---
---   For existing types, instances for types in base should be available here,
---   but those for other packages may not exist. For those that don’t, you can
---
--- 1. wrap the type in `Commutative` when you need the instance,
--- 2. define orphan instances that look like the instances for `Commutative`, or
--- 3. use the provided operations (like `commutativeAp`) directly.
---
---   Some examples of commutative monads:
--- - those isomorphic to `Identity` (many newtypes fall into this bucket)
--- - reader (@->@)
--- - `Maybe`
--- - `Proxy`
---
---   You can also wrap types that already have `Duoidal` instances in `type
---   Commutative` as well (as long as they have an unwrapped `Monad` instance).
---   If their existing `Duoidal` instance isn’t the commutative one, the `type
---   Commutative` wrapper will give you the commutative one. I don’t know if
---   this one is correct, but if you have a commutative writer (say,
---   @`Control.Monad.Trans.Writer.Writer` (`Data.Set.Set` `Data.Char.Char`)@),
---   wrapping it in `Commutative` would give you a `Duoidal` instance that
---   behaves commutatively. However, @`Data.Set.Set` a@ should already have a
---   commutative `Duoid` instance, so I don’t think it actually buys you
---   anything.
---
---  __NB__: Don’t use this newtype to turn a non-commutative `Monad` into a
---          duoid.
---
--- @since 0.0.1
-type Commutative :: forall {k}. (k -> Type) -> k -> Type
-newtype Commutative f a = Commutative {getCommutative :: f a}
-  deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
-
--- | @since 99999
-instance (Eq1 f) => Eq1 (Commutative f) where
-  liftEq r (Commutative a) (Commutative b) = liftEq r a b
-
--- |
---
--- @since 0.1.0
-instance (Monad f) => Applicative (Commutative f) where
-  pure = Commutative . Base.return
-  Commutative f <*> Commutative a = Commutative $ Base.ap f a
-
--- |
---
--- @since 0.1.0
-instance (Monad f) => Monad (Commutative f) where
-  Commutative a >>= f = Commutative $ a Base.>>= (getCommutative . f)
-
--- | @since 99999
-instance (MonadFail f) => MonadFail (Commutative f) where
-  fail = Commutative . Base.fail
-
--- | @since 99999
-instance (MonadFix f) => MonadFix (Commutative f) where
-  mfix f = Commutative . Base.mfix $ getCommutative . f
 
 -- | `Base.<*>` for a `Parallel` `Applicative`, from an underlying commutative
 --   `Monad`.
