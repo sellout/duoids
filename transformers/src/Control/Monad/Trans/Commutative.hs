@@ -236,9 +236,7 @@ deriving via
 deriving newtype instance (DuoidalIO (t m)) => DuoidalIO (CommutativeT t m)
 
 -- | @since 99999
-deriving newtype instance
-  (Duoidal.Normal (t m)) =>
-  Duoidal.Normal (CommutativeT t m)
+instance (Duoidal.Normal (t m)) => Duoidal.Normal (CommutativeT t m)
 
 -- | The order of @t m@.
 --
