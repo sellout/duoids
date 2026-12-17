@@ -47,6 +47,8 @@ tests: True
 constraints:
   -- 0.3 is the first version with @Ord (Graph a)@, which is used by law testing.
   algebraic-graphs >= 0.3,
+  -- 2.0.3 is the first version that builds on GHC 9.
+  barbies >= 2.0.3,
   -- 0.2 is the first version that allows @Safe@ disabling of no-recursion.
   no-recursion >= 0.2,
 
