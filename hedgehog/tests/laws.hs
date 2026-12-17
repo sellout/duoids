@@ -28,6 +28,18 @@ import safe "base" Data.Semigroup qualified as Semigroup
 import safe "base" Data.String (String)
 import safe "base" Data.Tuple (Solo)
 import safe "base" Data.Word (Word64)
+import safe "base" Foreign.C.Types
+  ( CBool,
+    CSize,
+    CUChar,
+    CUInt,
+    CUIntMax,
+    CUIntPtr,
+    CULLong,
+    CULong,
+    CUShort,
+  )
+import safe "base" Foreign.Ptr (WordPtr)
 import safe "base" GHC.Real (infinity)
 import safe "base" Numeric.Natural (Natural)
 import safe "base" System.IO (IO)
@@ -147,6 +159,16 @@ main =
         Duoid.validateNormal $ Gen.word32 Range.linearBounded,
         Duoid.validateNormal $ Gen.word64 Range.linearBounded,
         Duoid.validateNormal $ Gen.word8 Range.linearBounded,
+        Duoid.validateNormal @CBool $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CSize $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CUChar $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CUInt $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CUIntMax $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CUIntPtr $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CULLong $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CULong $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @CUShort $ Gen.integral Range.linearBounded,
+        Duoid.validateNormal @WordPtr $ Gen.integral Range.linearBounded,
         Duoid.validateNormal $ pure (),
         Duoid.validateNormal $ Comm . Monoid.Sum <$> genNatural,
         -- Normal components have equal units, so only the non-normal ones show

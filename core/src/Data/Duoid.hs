@@ -1,6 +1,12 @@
+{-# LANGUAGE CPP #-}
 {-# LANGUAGE Safe #-}
 {-# LANGUAGE UndecidableInstances #-}
 {-# OPTIONS_GHC -fplugin-opt=NoRecursion:ignore-methods:sconcat #-}
+#if MIN_VERSION_base(4, 20, 0)
+-- Since base 4.20, `Foreign.C.Types` re-exports @ghc-internal@ without a Safe
+-- Haskell pragma, so it’s only inferred safe.
+{-# OPTIONS_GHC -Wno-inferred-safe-imports #-}
+#endif
 
 -- |
 -- Copyright: 2024 Greg Pfeil
@@ -50,6 +56,18 @@ import "base" Data.Semigroup
   )
 import "base" Data.Traversable (Traversable)
 import "base" Data.Word (Word, Word16, Word32, Word64, Word8)
+import "base" Foreign.C.Types
+  ( CBool,
+    CSize,
+    CUChar,
+    CUInt,
+    CUIntMax,
+    CUIntPtr,
+    CULLong,
+    CULong,
+    CUShort,
+  )
+import "base" Foreign.Ptr (WordPtr)
 import "base" GHC.Real (infinity)
 import "base" Numeric.Natural (Natural)
 import "base" Text.Read (Read)
@@ -317,6 +335,136 @@ instance Semigroup (Seq Word64) where
 instance Monoid (Seq Word64) where
   mempty = Seq 0
 
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CBool) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CBool) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CSize) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CSize) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CUChar) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CUChar) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CUInt) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CUInt) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CUIntMax) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CUIntMax) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CUIntPtr) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CUIntPtr) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CULLong) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CULLong) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CULong) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CULong) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq CUShort) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq CUShort) where
+  mempty = Seq 0
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Semigroup (Seq WordPtr) where
+  Seq x <> Seq y = Seq $ saturatingAdd x y
+  stimes = stimesMonoid
+
+-- | Saturating addition.
+--
+-- @since 99999
+instance Monoid (Seq WordPtr) where
+  mempty = Seq 0
+
 -- | Maximum.
 --
 -- @since 0.0.1
@@ -499,6 +647,106 @@ instance Normal Word8
 --
 -- @since 99999
 instance LaxOrd Word8
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CBool
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CBool
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CSize
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CSize
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CUChar
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CUChar
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CUInt
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CUInt
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CUIntMax
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CUIntMax
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CUIntPtr
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CUIntPtr
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CULLong
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CULLong
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CULong
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CULong
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal CUShort
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd CUShort
+
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance Normal WordPtr
+
+-- | The numeric order.
+--
+-- @since 99999
+instance LaxOrd WordPtr
 
 -- tuples
 
