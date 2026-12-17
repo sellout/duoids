@@ -17,6 +17,7 @@ import safe "base" Data.Either (Either)
 import safe "base" Data.Eq (Eq, (==))
 import safe "base" Data.Function (($))
 import safe "base" Data.Functor (fmap, (<$>))
+import safe "base" Data.Maybe (Maybe)
 import safe "base" Data.Ord ((>))
 import safe "base" Data.Ratio (Rational)
 import safe "base" Data.String (String)
@@ -24,7 +25,15 @@ import safe "base" Numeric.Natural (Natural)
 import safe "base" System.IO (IO)
 import safe "base" Text.Show (Show, showParen, showString, showsPrec)
 import safe "duoidal-transformers" Control.Duoidal.Trans.Class (lift)
+import safe "duoidal-transformers" Control.Monad.Trans.Commutative
+  ( CommutativeT (CommutativeT),
+  )
+import safe "duoidal-transformers" Control.Monad.Trans.Commutative qualified as CommutativeT
+  ( lift,
+    lower,
+  )
 import safe "duoids" Control.Duoidal (Duoidal, LaxOrd1, liftLaxLE)
+import safe "duoids" Control.Monad.Commutative (Commutative (Commutative))
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
 import safe "duoids-hedgehog" Test.Gen qualified as TestGen
 import "hedgehog" Hedgehog qualified
@@ -129,6 +138,16 @@ genReaderT ::
 genReaderT genM genA =
   (\x y -> ReaderT $ bool x y) <$> genM genA <*> genM genA
 
+-- | A monad marked commutative, for checking that a transformer preserves
+--   commutativity.
+genCommutativeMaybe :: Hedgehog.Gen a -> Hedgehog.Gen (Commutative Maybe a)
+genCommutativeMaybe = fmap Commutative . TestGen.maybe
+
+-- | A commutative writer, for checking that a transformer preserves
+--   commutativity.
+genNaturalWriter :: Hedgehog.Gen a -> Hedgehog.Gen (Natural, a)
+genNaturalWriter genA = (,) <$> Gen.integral (Range.constant 0 1) <*> genA
+
 -- | `lift`, specialized to `ExceptT`.
 liftExceptT :: (Duoidal f) => f a -> ExceptT String f a
 liftExceptT = lift
@@ -140,6 +159,42 @@ liftIdentityT = lift
 -- | `lift`, specialized to `MaybeT`.
 liftMaybeT :: (Duoidal f) => f a -> MaybeT f a
 liftMaybeT = lift
+
+-- | `lift`, specialized to `ReaderT`.
+liftReaderT :: (Duoidal f) => f a -> ReaderT Bool f a
+liftReaderT = lift
+
+-- | `lift`, specialized to @`CommutativeT` `IdentityT`@.
+liftCommutativeIdentityT :: (Duoidal f) => f a -> CommutativeT IdentityT f a
+liftCommutativeIdentityT = lift
+
+-- | `lift`, specialized to @`CommutativeT` (`ReaderT` `Bool`)@.
+liftCommutativeReaderT :: (Duoidal f) => f a -> CommutativeT (ReaderT Bool) f a
+liftCommutativeReaderT = lift
+
+-- | `CommutativeT.lower`, specialized to `IdentityT`.
+lowerIdentityT ::
+  Commutative (IdentityT Maybe) a ->
+  CommutativeT IdentityT (Commutative Maybe) a
+lowerIdentityT = CommutativeT.lower
+
+-- | `CommutativeT.lift`, specialized to `IdentityT`.
+raiseIdentityT ::
+  CommutativeT IdentityT (Commutative Maybe) a ->
+  Commutative (IdentityT Maybe) a
+raiseIdentityT = CommutativeT.lift
+
+-- | `CommutativeT.lower`, specialized to @`ReaderT` `Bool`@.
+lowerReaderT ::
+  Commutative (ReaderT Bool Maybe) a ->
+  CommutativeT (ReaderT Bool) (Commutative Maybe) a
+lowerReaderT = CommutativeT.lower
+
+-- | `CommutativeT.lift`, specialized to @`ReaderT` `Bool`@.
+raiseReaderT ::
+  CommutativeT (ReaderT Bool) (Commutative Maybe) a ->
+  Commutative (ReaderT Bool Maybe) a
+raiseReaderT = CommutativeT.lift
 
 -- | `lift`, specialized to `WriterT`.
 liftWriterT :: (Duoidal f) => f a -> WriterT Natural f a
@@ -166,8 +221,38 @@ main =
         Duoidal.validate $ fmap MaybeT . genRationalWriter . TestGen.maybe,
         Duoidal.validateNormalWith laxLEReaderT $ genReaderT genEither,
         Duoidal.validateWith laxLEReaderT $ genReaderT genRationalWriter,
+        Duoidal.validateNormal $ fmap CommutativeT . genIdentityT,
+        Duoidal.validateCommutative $
+          fmap (CommutativeT . IdentityT) . genCommutativeMaybe,
+        Duoidal.validateCommutative $
+          fmap (CommutativeT . IdentityT) . genNaturalWriter,
+        Duoidal.validateCommutative $
+          fmap CommutativeT . genReaderT genCommutativeMaybe,
+        Duoidal.validateCommutative $
+          fmap CommutativeT . genReaderT genNaturalWriter,
         Duoidal.validateEmbedding liftExceptT genEither,
         Duoidal.validateEmbedding liftWriterT genEither,
         Duoidal.validateEmbedding liftIdentityT genEither,
-        Duoidal.validateEmbedding liftMaybeT genEither
+        Duoidal.validateEmbedding liftMaybeT genEither,
+        Duoidal.validateHomomorphism liftExceptT genEither,
+        Duoidal.validateHomomorphism liftWriterT genEither,
+        Duoidal.validateHomomorphism liftIdentityT genEither,
+        Duoidal.validateHomomorphism liftMaybeT genEither,
+        Duoidal.validateHomomorphism liftReaderT genEither,
+        Duoidal.validateHomomorphism liftExceptT genRationalWriter,
+        Duoidal.validateHomomorphism liftWriterT genRationalWriter,
+        Duoidal.validateHomomorphism liftIdentityT genRationalWriter,
+        Duoidal.validateHomomorphism liftMaybeT genRationalWriter,
+        Duoidal.validateHomomorphism liftReaderT genRationalWriter,
+        Duoidal.validateEmbedding liftCommutativeIdentityT genEither,
+        Duoidal.validateHomomorphism liftCommutativeIdentityT genEither,
+        Duoidal.validateHomomorphism liftCommutativeReaderT genEither,
+        Duoidal.validateHomomorphism lowerIdentityT $
+          fmap (Commutative . IdentityT) . TestGen.maybe,
+        Duoidal.validateHomomorphism raiseIdentityT $
+          fmap (CommutativeT . IdentityT) . genCommutativeMaybe,
+        Duoidal.validateHomomorphism lowerReaderT $
+          fmap Commutative . genReaderT TestGen.maybe,
+        Duoidal.validateHomomorphism raiseReaderT $
+          fmap CommutativeT . genReaderT genCommutativeMaybe
       ]

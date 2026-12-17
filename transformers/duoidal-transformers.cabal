@@ -167,10 +167,14 @@ library
   hs-source-dirs:
     src
   build-depends:
+    barbies ^>= {2.0.3, 2.1.1},
+    -- TODO: Narrow to the first release with `Control.Monad.Commutative` when
+    --       it’s cut.
     duoids ^>= {0.0.1, 0.1.0},
     transformers ^>= {0.6.1},
   exposed-modules:
     Control.Duoidal.Trans.Class
+    Control.Monad.Trans.Commutative
 
 test-suite laws
   import: defaults
@@ -178,7 +182,11 @@ test-suite laws
   main-is: tests/laws.hs
   build-depends:
     duoidal-transformers,
+    -- TODO: Narrow to the first release with `Control.Monad.Commutative` when
+    --       it’s cut.
     duoids ^>= {0.0.1, 0.1.0},
+    -- TODO: Narrow to the first release with `validateCommutative` when it’s
+    --       cut.
     duoids-hedgehog ^>= {0.0.2},
     hedgehog ^>= {1.2, 1.4, 1.5, 1.7},
     transformers ^>= {0.6.1},
