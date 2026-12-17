@@ -20,13 +20,13 @@ module Data.Duoid
     sempty,
     (|-|),
     (>->),
+    LaxOrd,
+    laxLE,
+    rationalLE,
     pfold,
     sfold,
     pfoldMap,
     sfoldMap,
-    LaxOrd,
-    laxLE,
-    rationalLE,
   )
 where
 
@@ -156,6 +156,13 @@ sempty = getSeq mempty
 x |-| y = getPar (Par x <> Par y)
 
 -- | The sequential operation of a `Duoid`.
+--
+--  __NOTE__: The visual of the operator is slightly misleading. It’s intended
+--            to indicate sequentiality, but in this category, it’s not quite
+--            like in the case of endofunctors. For example, with algebraic
+--            graphs, the parallel operation is @overlay@, and the sequential
+--            operation is @connect@, but for an undirected graph, @connect@ is
+--            still commutative, so @x `>->` y@ and @y `>->` x@ are equivalent.
 --
 -- @since 0.0.1
 (>->) :: (Duoid a) => a -> a -> a
