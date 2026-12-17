@@ -457,8 +457,8 @@ infixl 4 <*
 --         operations.
 --
 -- @since 0.0.1
-(<<) :: (Monad f) => f a -> f b -> f a
-(<<) = (Base.<*)
+(<<) :: (Duoidal f) => f a -> f b -> f a
+a << b = getSequential $ Sequential a Base.<* Sequential b
 
 infixl 1 <<
 
