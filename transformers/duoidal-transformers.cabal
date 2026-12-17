@@ -167,7 +167,7 @@ library
   hs-source-dirs:
     src
   build-depends:
-    barbies,
+    barbies ^>= {2.0.3, 2.1.1},
     -- TODO: Narrow to the first release with `Control.Monad.Commutative` when
     --       it’s cut.
     duoids ^>= {0.0.1, 0.1.0},
