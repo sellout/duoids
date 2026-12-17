@@ -39,7 +39,7 @@
 --         alongside qualified `Applicative` and `Monad` operations.
 --      2. If you use unqualified imports, I recommend importing this module
 --         unqualified /with no import list/. You will likely get errors like
---         either “ambigious occurrence of …” or “couldn’t satisfy constraint
+--         either “ambiguous occurrence of …” or “couldn’t satisfy constraint
 --         Duoidal …”. When the former happens, you can either hide or qualify
 --         the import of the non-duoidal operation. When the latter happens, add
 --         a qualified import of the non-duoidal operation. The reason for
@@ -355,44 +355,44 @@ class (Duoidal f) => LaxOrd1 f where
   default liftLaxLE :: (Eq1 f) => (x -> x -> Bool) -> f x -> f x -> Bool
   liftLaxLE = liftEq
 
--- | The `Parallel` `Applicative` version of `Base.pure`.
+-- | The `Parallel` version of `Base.pure`.
 --
 -- @since 0.0.1
 pure :: (Duoidal f) => a -> f a
 pure = getParallel . Base.pure
 
--- | The `Sequential` `Applicative` version of `Base.pure`.
+-- | The `Sequential` version of `Base.return`.
 --
 -- @since 0.0.1
 return :: (Duoidal f) => a -> f a
 return = getSequential . Base.pure
 
--- | The `Parallel` `Applicative` version of `Base.liftA2`.
+-- | The `Parallel` version of `Base.liftA2`.
 --
 -- @since 0.0.1
 liftA2 :: (Duoidal f) => (a -> b -> c) -> f a -> f b -> f c
 liftA2 f a = getParallel . Base.liftA2 f (Parallel a) . Parallel
 
--- | The `Sequential` `Applicative` version of `Base.liftA2`.
+-- | The `Sequential` version of `Base.liftM2`.
 --
 -- @since 0.0.1
 liftM2 :: (Duoidal f) => (a -> b -> c) -> f a -> f b -> f c
 liftM2 f a = getSequential . Base.liftA2 f (Sequential a) . Sequential
 
--- | The `Parallel` `Applicative` version of `Base.liftA3`.
+-- | The `Parallel` version of `Base.liftA3`.
 --
 -- @since 0.0.1
 liftA3 :: (Duoidal f) => (a -> b -> c -> d) -> f a -> f b -> f c -> f d
 liftA3 f a b = getParallel . Base.liftA3 f (Parallel a) (Parallel b) . Parallel
 
--- | The `Sequential` `Applicative` version of `Base.liftA3`.
+-- | The `Sequential` version of `Control.Monad.liftM3`.
 --
 -- @since 0.0.1
 liftM3 :: (Duoidal f) => (a -> b -> c -> d) -> f a -> f b -> f c -> f d
 liftM3 f a b =
   getSequential . Base.liftA3 f (Sequential a) (Sequential b) . Sequential
 
--- | The `Parallel` `Applicative` version of `Base.<*>`.
+-- | The `Parallel` version of `Base.<*>`.
 --
 -- @since 0.0.1
 (<*>) :: (Duoidal f) => f (a -> b) -> f a -> f b
@@ -400,13 +400,13 @@ f <*> g = getParallel $ Parallel f Base.<*> Parallel g
 
 infixl 4 <*>
 
--- | The `Sequential` `Applicative` version of `Base.<*>`.
+-- | The `Sequential` version of `Base.ap`.
 --
 -- @since 0.0.1
 ap :: (Duoidal f) => f (a -> b) -> f a -> f b
 ap f g = getSequential $ Sequential f Base.<*> Sequential g
 
--- | The `Parallel` `Applicative` version of `Base.<**>`.
+-- | The `Parallel` version of `Base.<**>`.
 --
 -- @since 0.0.1
 (<**>) :: (Duoidal f) => f a -> f (a -> b) -> f b
@@ -414,7 +414,7 @@ f <**> g = getParallel $ Parallel f Base.<**> Parallel g
 
 infixl 4 <**>
 
--- | The `Sequential` `Applicative` version of `Base.<**>`.
+-- | The `Sequential` version of `Base.<**>`.
 --
 --  __NB__: This is missing from "Control.Monad", but added here to maintain the
 --         pairwise definitions of `Parallel` and `Sequential` `Applicative`
@@ -426,7 +426,7 @@ f <<>> g = getSequential $ Sequential f Base.<**> Sequential g
 
 infixl 1 <<>>
 
--- | The `Parallel` `Applicative` version of `Base.*>`.
+-- | The `Parallel` version of `Base.*>`.
 --
 -- @since 0.0.1
 (*>) :: (Duoidal f) => f a -> f b -> f b
@@ -434,7 +434,7 @@ a *> b = getParallel $ Parallel a Base.*> Parallel b
 
 infixl 4 *>
 
--- | The `Sequential` `Applicative` version of `Base.*>`.
+-- | The `Sequential` version of `Control.Monad.>>`.
 --
 -- @since 0.0.1
 (>>) :: (Duoidal f) => f a -> f b -> f b
@@ -442,7 +442,7 @@ a >> b = getSequential (Sequential a Base.*> Sequential b)
 
 infixl 1 >>
 
--- | The `Parallel` `Applicative` version of `Base.<*`.
+-- | The `Parallel` version of `Base.<*`.
 --
 -- @since 0.0.1
 (<*) :: (Duoidal f) => f a -> f b -> f a
@@ -450,25 +450,25 @@ a <* b = getParallel $ Parallel a Base.<* Parallel b
 
 infixl 4 <*
 
--- |
+-- | The `Sequential` version of `Base.<*`.
 --
 --  __NB__: This is missing from "Control.Monad", but added here to maintain the
 --         pairwise definitions of `Parallel` and `Sequential` `Applicative`
 --         operations.
 --
 -- @since 0.0.1
-(<<) :: (Monad f) => f a -> f b -> f a
-(<<) = (Base.<*)
+(<<) :: (Duoidal f) => f a -> f b -> f a
+a << b = getSequential $ Sequential a Base.<* Sequential b
 
 infixl 1 <<
 
--- | The `Parallel` `Applicative` version of `Base.bisequenceA`.
+-- | The `Parallel` version of `Base.bisequenceA`.
 --
 -- @since 0.0.1
 bisequenceA :: (Bitraversable t, Duoidal f) => t (f a) (f b) -> f (t a b)
 bisequenceA = getParallel . Base.bisequence . bimap Parallel Parallel
 
--- |
+-- | The `Sequential` version of `Base.bisequence`.
 --
 --  __NB__: In "Data.Bitraversable", this is identical to `Base.bisequenceA`
 --          (it’s not overconstrained to `Monad`), but here we give it
@@ -479,14 +479,14 @@ bisequenceA = getParallel . Base.bisequence . bimap Parallel Parallel
 bisequence :: (Bitraversable t, Duoidal f) => t (f a) (f b) -> f (t a b)
 bisequence = getSequential . Base.bisequence . bimap Sequential Sequential
 
--- | The `Parallel` `Applicative` version of `Base.bitraverse`.
+-- | The `Parallel` version of `Base.bitraverse`.
 --
 -- @since 0.0.1
 bitraverse ::
   (Bitraversable t, Duoidal f) => (a -> f c) -> (b -> f d) -> t a b -> f (t c d)
 bitraverse f g = getParallel . Base.bitraverse (Parallel . f) (Parallel . g)
 
--- |
+-- | The `Sequential` version of `Base.bimapM`.
 --
 --  __NB__: In "Data.Bitraversable", this is identical to `Base.bitraverse`
 --          (it’s not overconstrained to `Monad`), but here we give it
@@ -498,25 +498,25 @@ bimapM ::
   (Bitraversable t, Duoidal f) => (a -> f c) -> (b -> f d) -> t a b -> f (t c d)
 bimapM f g = getSequential . Base.bimapM (Sequential . f) (Sequential . g)
 
--- | The `Parallel` `Applicative` version of `Base.traverse`.
+-- | The `Parallel` version of `Base.traverse`.
 --
 -- @since 0.0.1
 traverse :: (Traversable t, Duoidal f) => (a -> f b) -> t a -> f (t b)
 traverse f = getParallel . Base.traverse (Parallel . f)
 
--- | The `Sequential` `Applicative` version of `Base.traverse`.
+-- | The `Sequential` version of `Data.Traversable.mapM`.
 --
 -- @since 0.0.1
 mapM :: (Traversable t, Duoidal f) => (a -> f b) -> t a -> f (t b)
 mapM f = getSequential . Base.traverse (Sequential . f)
 
--- | The `Parallel` `Applicative` version of `Base.traverse_`.
+-- | The `Parallel` version of `Base.traverse_`.
 --
 -- @since 0.0.1
 traverse_ :: (Foldable t, Duoidal f) => (a -> f b) -> t a -> f ()
 traverse_ f = getParallel . Base.traverse_ (Parallel . f)
 
--- | The `Sequential` `Applicative` version of `Base.traverse_`.
+-- | The `Sequential` version of `Data.Foldable.mapM_`.
 --
 -- @since 0.0.1
 mapM_ :: (Foldable t, Duoidal f) => (a -> f b) -> t a -> f ()
@@ -546,85 +546,85 @@ filterM f = getParallel . Base.filterM (Parallel . f)
 filterM' :: (Duoidal m) => (a -> m Bool) -> [a] -> m [a]
 filterM' f = getSequential . Base.filterM (Sequential . f)
 
--- | The `Parallel` `Applicative` version of `Base.for`.
+-- | The `Parallel` version of `Base.for`.
 --
 -- @since 0.0.1
 for :: (Traversable t, Duoidal f) => t a -> (a -> f b) -> f (t b)
 for a f = getParallel . Base.for a $ Parallel . f
 
--- | The `Sequential` `Applicative` version of `Base.for`.
+-- | The `Sequential` version of `Data.Traversable.forM`.
 --
 -- @since 0.0.1
 forM :: (Traversable t, Duoidal f) => t a -> (a -> f b) -> f (t b)
 forM a f = getSequential . Base.for a $ Sequential . f
 
--- | The `Parallel` `Applicative` version of `Base.for_`.
+-- | The `Parallel` version of `Base.for_`.
 --
 -- @since 0.0.1
 for_ :: (Foldable t, Duoidal f) => t a -> (a -> f b) -> f ()
 for_ a f = getParallel . Base.for_ a $ Parallel . f
 
--- | The `Sequential` `Applicative` version of `Base.for_`.
+-- | The `Sequential` version of `Data.Foldable.forM_`.
 --
 -- @since 0.0.1
 forM_ :: (Foldable t, Duoidal f) => t a -> (a -> f b) -> f ()
 forM_ a f = getSequential . Base.for_ a $ Sequential . f
 
--- | The `Parallel` `Applicative` version of `Base.sequenceA`.
+-- | The `Parallel` version of `Data.Traversable.sequenceA`.
 --
 -- @since 0.0.1
 sequenceA :: (Traversable t, Duoidal f) => t (f a) -> f (t a)
 sequenceA = getParallel . Base.traverse Parallel
 
--- | The `Sequential` `Applicative` version of `Base.sequenceA`.
+-- | The `Sequential` version of `Data.Traversable.sequence`.
 --
 -- @since 0.0.1
 sequence :: (Traversable t, Duoidal f) => t (f a) -> f (t a)
 sequence = getSequential . Base.traverse Sequential
 
--- | The `Parallel` `Applicative` version of `Base.sequenceA`.
+-- | The `Parallel` version of `Data.Foldable.sequenceA_`.
 --
 -- @since 0.0.1
 sequenceA_ :: (Foldable t, Duoidal f) => t (f a) -> f ()
 sequenceA_ = getParallel . Base.traverse_ Parallel
 
--- | The `Sequential` `Applicative` version of `Base.sequenceA_`.
+-- | The `Sequential` version of `Data.Foldable.sequence_`.
 --
 -- @since 0.0.1
 sequence_ :: (Foldable t, Duoidal f) => t (f a) -> f ()
 sequence_ = getSequential . Base.traverse_ Sequential
 
--- | The `Parallel` `Applicative` version of `Base.forever`.
+-- | The `Parallel` version of `Base.forever`.
 --
 -- @since 0.0.1
 forever :: (Duoidal f) => f a -> f b
 forever = getParallel . Base.forever . Parallel
 
--- | The `Sequential` `Applicative` version of `Base.forever`.
+-- | The `Sequential` version of `Base.forever`.
 --
 -- @since 0.0.1
 forever' :: (Duoidal f) => f a -> f b
 forever' = getSequential . Base.forever . Sequential
 
--- | The `Parallel` `Applicative` version of `Base.unless`.
+-- | The `Parallel` version of `Base.unless`.
 --
 -- @since 0.0.1
 unless :: (Duoidal f) => Bool -> f () -> f ()
 unless b = getParallel . Base.unless b . Parallel
 
--- | The `Sequential` `Applicative` version of `Base.unless`.
+-- | The `Sequential` version of `Base.unless`.
 --
 -- @since 0.0.1
 unless' :: (Duoidal f) => Bool -> f () -> f ()
 unless' b = getSequential . Base.unless b . Sequential
 
--- | The `Parallel` `Applicative` version of `Base.when`.
+-- | The `Parallel` version of `Base.when`.
 --
 -- @since 0.0.1
 when :: (Duoidal f) => Bool -> f () -> f ()
 when b = getParallel . Base.when b . Parallel
 
--- | The `Sequential` `Applicative` version of `Base.when`.
+-- | The `Sequential` version of `Base.when`.
 --
 -- @since 0.0.1
 when' :: (Duoidal f) => Bool -> f () -> f ()

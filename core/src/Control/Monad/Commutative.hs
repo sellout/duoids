@@ -28,6 +28,7 @@ import "base" Data.Functor.Classes (Eq1, liftEq)
 import "base" Data.Kind (Type)
 import "base" Data.Ord (Ord)
 import "base" Data.Traversable (Traversable)
+import "base" GHC.Generics (Generic, Generic1)
 import "base" Text.Read (Read)
 import "base" Text.Show (Show)
 
@@ -99,6 +100,10 @@ newtype Commutative f a = Commutative
       --
       -- @since 0.0.1
       Functor,
+      -- | @since 99999
+      Generic,
+      -- | @since 99999
+      Generic1,
       -- |
       --
       -- - moved from "Control.Duoidal" in 99999
