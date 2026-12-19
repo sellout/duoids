@@ -1,4 +1,5 @@
-{-# LANGUAGE Safe #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE Trustworthy #-}
 
 -- |
 -- Copyright: 2024 Greg Pfeil
@@ -13,18 +14,16 @@ module Control.Monad.Commutative
   )
 where
 
-import "base" Control.Applicative (Applicative, pure, (<*>))
-import "base" Control.Category ((.))
-import "base" Control.Monad (Monad, ap, guard, return, (=<<), (>>=))
-import "base" Control.Monad.Fail (MonadFail)
-import "base" Control.Monad.Fail qualified as Base (fail)
-import "base" Control.Monad.Fix (MonadFix)
-import "base" Control.Monad.Fix qualified as Base (mfix)
-import "base" Data.Eq (Eq, (==))
-import "base" Data.Foldable (Foldable)
-import "base" Data.Function (($))
-import "base" Data.Functor (Functor)
-import "base" Data.Functor.Classes
+import safe "base" Control.Applicative (Alternative, Applicative, pure)
+import safe "base" Control.Category ((.))
+import safe "base" Control.Monad (Monad, MonadPlus, guard, (=<<))
+import safe "base" Control.Monad.Fail (MonadFail)
+import safe "base" Control.Monad.Fix (MonadFix)
+import safe "base" Data.Eq (Eq, (==))
+import safe "base" Data.Foldable (Foldable)
+import safe "base" Data.Function (($))
+import safe "base" Data.Functor (Functor)
+import safe "base" Data.Functor.Classes
   ( Eq1,
     Ord1,
     Read1,
@@ -36,11 +35,13 @@ import "base" Data.Functor.Classes
     liftReadPrec,
     liftShowsPrec,
   )
-import "base" Data.Kind (Type)
-import "base" Data.Ord (Ord, (>=))
-import "base" Data.Traversable (Traversable)
-import "base" GHC.Generics (Generic, Generic1)
-import "base" Text.Read
+import safe "base" Data.Kind (Type)
+import safe "base" Data.Monoid (Monoid)
+import safe "base" Data.Ord (Ord, (>=))
+import safe "base" Data.Semigroup (Semigroup)
+import safe "base" Data.Traversable (Traversable)
+import safe "base" GHC.Generics (Generic, Generic1)
+import safe "base" Text.Read
   ( Lexeme (Ident, Punc),
     Read,
     lexP,
@@ -48,7 +49,19 @@ import "base" Text.Read
     prec,
     reset,
   )
-import "base" Text.Show (Show, showChar, showParen, showString)
+import safe "base" Text.Show (Show, showChar, showParen, showString)
+import "newtype" Control.Newtype (Newtype)
+import safe "base" Prelude
+  ( Bounded,
+    Enum,
+    Floating,
+    Fractional,
+    Integral,
+    Num,
+    Real,
+    RealFloat,
+    RealFrac,
+  )
 
 -- | Commutative `Monad`s form a `Control.Duoidal.Duoidal` functor with
 --   themselves.
@@ -147,6 +160,52 @@ newtype Commutative f a = Commutative
       -- @since 0.0.1
       Traversable
     )
+  deriving newtype
+    ( -- | @since 99999
+      Bounded,
+      -- | @since 99999
+      Enum,
+      -- | @since 99999
+      Floating,
+      -- | @since 99999
+      Fractional,
+      -- | @since 99999
+      Integral,
+      -- | @since 99999
+      Monoid,
+      -- | @since 99999
+      Num,
+      -- | @since 99999
+      Real,
+      -- | @since 99999
+      RealFloat,
+      -- | @since 99999
+      RealFrac,
+      -- | @since 99999
+      Semigroup
+    )
+  deriving newtype
+    ( -- | @since 99999
+      Alternative,
+      -- |
+      --
+      -- - moved from "Control.Duoidal" in 99999
+      --
+      -- @since 0.1.0
+      Applicative,
+      -- |
+      --
+      -- - moved from "Control.Duoidal" in 99999
+      --
+      -- @since 0.1.0
+      Monad,
+      -- | @since 99999
+      MonadFail,
+      -- | @since 99999
+      MonadFix,
+      -- | @since 99999
+      MonadPlus
+    )
 
 -- | @since 99999
 instance (Eq1 f) => Eq1 (Commutative f) where
@@ -195,27 +254,5 @@ instance (Show1 f) => Show1 (Commutative f) where
         . liftShowsPrec sp sl 0 a
         . showChar '}'
 
--- |
---
--- - moved from "Control.Duoidal" in 99999
---
--- @since 0.1.0
-instance (Monad f) => Applicative (Commutative f) where
-  pure = Commutative . return
-  Commutative f <*> Commutative a = Commutative $ ap f a
-
--- |
---
--- - moved from "Control.Duoidal" in 99999
---
--- @since 0.1.0
-instance (Monad f) => Monad (Commutative f) where
-  Commutative a >>= f = Commutative $ a >>= getCommutative . f
-
 -- | @since 99999
-instance (MonadFail f) => MonadFail (Commutative f) where
-  fail = Commutative . Base.fail
-
--- | @since 99999
-instance (MonadFix f) => MonadFix (Commutative f) where
-  mfix f = Commutative . Base.mfix $ getCommutative . f
+instance Newtype (Commutative f a) (f a)

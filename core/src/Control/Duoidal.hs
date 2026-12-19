@@ -1,4 +1,5 @@
-{-# LANGUAGE Safe #-}
+{-# LANGUAGE DerivingVia #-}
+{-# LANGUAGE Trustworthy #-}
 {-# LANGUAGE UndecidableInstances #-}
 -- NOTE: The `Duoid` instances for `Ap` need `Duoidal` but that would cause an
 --       import cycle.
@@ -162,13 +163,13 @@ module Control.Duoidal
   )
 where
 
-import "base" Control.Applicative
+import safe "base" Control.Applicative
   ( Alternative,
     Applicative,
     empty,
     (<|>),
   )
-import "base" Control.Applicative qualified as Base
+import safe "base" Control.Applicative qualified as Base
   ( liftA2,
     liftA3,
     pure,
@@ -177,14 +178,15 @@ import "base" Control.Applicative qualified as Base
     (<**>),
     (<*>),
   )
-import "base" Control.Category (id, (.))
-import "base" Control.Monad (Monad)
-import "base" Control.Monad qualified as Base
+import safe "base" Control.Category (id, (.))
+import safe "base" Control.Monad (Monad)
+import safe "base" Control.Monad qualified as Base
   ( ap,
     filterM,
     forever,
     join,
     liftM2,
+    mapM,
     return,
     unless,
     when,
@@ -193,46 +195,55 @@ import "base" Control.Monad qualified as Base
     (>=>),
     (>>=),
   )
-import "base" Control.Monad.Fail (MonadFail)
-import "base" Control.Monad.Fail qualified as Base (fail)
-import "base" Control.Monad.Fix (MonadFix)
-import "base" Control.Monad.Fix qualified as Base (mfix)
-import "base" Data.Bifunctor (bimap, first)
-import "base" Data.Bitraversable (Bitraversable)
-import "base" Data.Bitraversable qualified as Base
+import safe "base" Control.Monad.Fail (MonadFail)
+import safe "base" Control.Monad.Fail qualified as Base (fail)
+import safe "base" Control.Monad.Fix (MonadFix)
+import safe "base" Control.Monad.Fix qualified as Base (mfix)
+import safe "base" Data.Bifunctor (bimap, first)
+import safe "base" Data.Bitraversable (Bitraversable)
+import safe "base" Data.Bitraversable qualified as Base
   ( bimapM,
     bisequence,
+    bisequenceA,
     bitraverse,
   )
-import "base" Data.Bool (Bool (False), (&&))
-import "base" Data.Complex (Complex)
-import "base" Data.Either (Either (Left, Right), either)
-import "base" Data.Eq (Eq)
-import "base" Data.Foldable (Foldable)
-import "base" Data.Foldable qualified as Base (for_, traverse_)
-import "base" Data.Function (const, ($))
-import "base" Data.Functor (Functor, fmap)
-import "base" Data.Functor.Classes (Eq1, liftEq)
-import "base" Data.Functor.Identity (Identity)
-import "base" Data.Kind (Constraint, Type)
-import "base" Data.Maybe (Maybe)
-import "base" Data.Monoid (Ap (Ap), Dual, Monoid, Sum, getAp, mempty)
-import "base" Data.Monoid qualified as Monoid
-import "base" Data.Ord (Down, Ord)
-import "base" Data.Proxy (Proxy (Proxy))
-import "base" Data.Semigroup (Max, Min, Semigroup, stimes, stimesMonoid, (<>))
-import "base" Data.Semigroup qualified as Semigroup
-import "base" Data.String (String)
-import "base" Data.Traversable (Traversable)
-import "base" Data.Traversable qualified as Base (for, traverse)
-import "base" Data.Tuple (Solo)
-import "base" GHC.TypeError (ErrorMessage (Text), TypeError)
-import "base" System.IO (IO)
-import "base" Text.Read (Read)
-import "base" Text.Show (Show)
-import "this" Control.Duoidal.Async qualified as Async
-import "this" Control.Monad.Commutative (Commutative)
-import "this" Data.Duoid
+import safe "base" Data.Bool (Bool (False), (&&))
+import safe "base" Data.Complex (Complex)
+import safe "base" Data.Either (Either (Left, Right), either)
+import safe "base" Data.Eq (Eq)
+import safe "base" Data.Foldable (Foldable)
+import safe "base" Data.Foldable qualified as Base (for_, mapM_, traverse_)
+import safe "base" Data.Function (const, flip, ($))
+import safe "base" Data.Functor (Functor, fmap)
+import safe "base" Data.Functor.Classes (Eq1, liftEq)
+import safe "base" Data.Functor.Identity (Identity)
+import safe "base" Data.Kind (Constraint, Type)
+import safe "base" Data.Maybe (Maybe)
+import safe "base" Data.Monoid (Ap (Ap), Dual, Monoid, Sum, getAp, mempty)
+import safe "base" Data.Monoid qualified as Monoid
+import safe "base" Data.Ord (Down, Ord)
+import safe "base" Data.Proxy (Proxy (Proxy))
+import safe "base" Data.Semigroup
+  ( Max,
+    Min,
+    Semigroup,
+    stimes,
+    stimesMonoid,
+    (<>),
+  )
+import safe "base" Data.Semigroup qualified as Semigroup
+import safe "base" Data.String (String)
+import safe "base" Data.Traversable (Traversable)
+import safe "base" Data.Traversable qualified as Base (for, traverse)
+import safe "base" Data.Tuple (Solo)
+import safe "base" GHC.TypeError (ErrorMessage (Text), TypeError)
+import safe "base" System.IO (IO)
+import safe "base" Text.Read (Read)
+import safe "base" Text.Show (Show)
+import "newtype" Control.Newtype (Newtype, ala, ala', op, over, under)
+import safe "this" Control.Duoidal.Async qualified as Async
+import safe "this" Control.Monad.Commutative (Commutative (Commutative))
+import safe "this" Data.Duoid
   ( Duoid,
     LaxOrd,
     Par (Par),
@@ -243,9 +254,9 @@ import "this" Data.Duoid
     (>->),
     (|-|),
   )
-import "this" Data.Duoid qualified as Duoid (Normal)
-import "this" Data.Semigroup.Higman qualified as Higman
-import "base" Prelude (error)
+import safe "this" Data.Duoid qualified as Duoid (Normal)
+import safe "this" Data.Semigroup.Higman qualified as Higman
+import safe "base" Prelude (error)
 
 -- $setup
 -- >>> :seti -XApplicativeDo
@@ -263,6 +274,8 @@ import "base" Prelude (error)
 type Parallel :: forall {k}. (k -> Type) -> k -> Type
 newtype Parallel f a = Parallel {getParallel :: f a}
   deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
+
+instance Newtype (Parallel f a) (f a)
 
 -- TODO: Replace this with `Unsatisfiable` and `unsatisfiable` once we no longer
 --       support GHC 9.6. (And remove the `Applicative` constraint.)
@@ -285,6 +298,8 @@ instance
 type Sequential :: forall {k}. (k -> Type) -> k -> Type
 newtype Sequential f a = Sequential {getSequential :: f a}
   deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
+
+instance Newtype (Sequential f a) (f a)
 
 -- | A `Duoidal` functor is a `Monad`, but is also an `Applicative` functor in
 --   two ways. One is the `Applicative` induced by the `Monad`, but the other is
@@ -359,38 +374,37 @@ class (Duoidal f) => LaxOrd1 f where
 --
 -- @since 0.0.1
 pure :: (Duoidal f) => a -> f a
-pure = getParallel . Base.pure
+pure = op Parallel . Base.pure
 
 -- | The `Sequential` version of `Base.return`.
 --
 -- @since 0.0.1
 return :: (Duoidal f) => a -> f a
-return = getSequential . Base.pure
+return = op Sequential . Base.return
 
 -- | The `Parallel` version of `Base.liftA2`.
 --
 -- @since 0.0.1
 liftA2 :: (Duoidal f) => (a -> b -> c) -> f a -> f b -> f c
-liftA2 f a = getParallel . Base.liftA2 f (Parallel a) . Parallel
+liftA2 f = under Parallel . Base.liftA2 f . Parallel
 
 -- | The `Sequential` version of `Base.liftM2`.
 --
 -- @since 0.0.1
 liftM2 :: (Duoidal f) => (a -> b -> c) -> f a -> f b -> f c
-liftM2 f a = getSequential . Base.liftA2 f (Sequential a) . Sequential
+liftM2 f = under Sequential . Base.liftA2 f . Sequential
 
 -- | The `Parallel` version of `Base.liftA3`.
 --
 -- @since 0.0.1
 liftA3 :: (Duoidal f) => (a -> b -> c -> d) -> f a -> f b -> f c -> f d
-liftA3 f a b = getParallel . Base.liftA3 f (Parallel a) (Parallel b) . Parallel
+liftA3 f a = under Parallel . Base.liftA3 f (Parallel a) . Parallel
 
 -- | The `Sequential` version of `Control.Monad.liftM3`.
 --
 -- @since 0.0.1
 liftM3 :: (Duoidal f) => (a -> b -> c -> d) -> f a -> f b -> f c -> f d
-liftM3 f a b =
-  getSequential . Base.liftA3 f (Sequential a) (Sequential b) . Sequential
+liftM3 f a = under Sequential . Base.liftA3 f (Sequential a) . Sequential
 
 -- | The `Parallel` version of `Base.<*>`.
 --
@@ -404,7 +418,7 @@ infixl 4 <*>
 --
 -- @since 0.0.1
 ap :: (Duoidal f) => f (a -> b) -> f a -> f b
-ap f g = getSequential $ Sequential f Base.<*> Sequential g
+ap = under Sequential . Base.ap . Sequential
 
 -- | The `Parallel` version of `Base.<**>`.
 --
@@ -438,7 +452,7 @@ infixl 4 *>
 --
 -- @since 0.0.1
 (>>) :: (Duoidal f) => f a -> f b -> f b
-a >> b = getSequential (Sequential a Base.*> Sequential b)
+a >> b = getSequential $ Sequential a Base.*> Sequential b
 
 infixl 1 >>
 
@@ -466,7 +480,7 @@ infixl 1 <<
 --
 -- @since 0.0.1
 bisequenceA :: (Bitraversable t, Duoidal f) => t (f a) (f b) -> f (t a b)
-bisequenceA = getParallel . Base.bisequence . bimap Parallel Parallel
+bisequenceA = op Parallel . Base.bisequenceA . bimap Parallel Parallel
 
 -- | The `Sequential` version of `Base.bisequence`.
 --
@@ -477,14 +491,14 @@ bisequenceA = getParallel . Base.bisequence . bimap Parallel Parallel
 --
 -- @since 0.0.1
 bisequence :: (Bitraversable t, Duoidal f) => t (f a) (f b) -> f (t a b)
-bisequence = getSequential . Base.bisequence . bimap Sequential Sequential
+bisequence = op Sequential . Base.bisequence . bimap Sequential Sequential
 
 -- | The `Parallel` version of `Base.bitraverse`.
 --
 -- @since 0.0.1
 bitraverse ::
   (Bitraversable t, Duoidal f) => (a -> f c) -> (b -> f d) -> t a b -> f (t c d)
-bitraverse f g = getParallel . Base.bitraverse (Parallel . f) (Parallel . g)
+bitraverse f = ala' Parallel . Base.bitraverse $ Parallel . f
 
 -- | The `Sequential` version of `Base.bimapM`.
 --
@@ -496,31 +510,31 @@ bitraverse f g = getParallel . Base.bitraverse (Parallel . f) (Parallel . g)
 -- @since 0.0.1
 bimapM ::
   (Bitraversable t, Duoidal f) => (a -> f c) -> (b -> f d) -> t a b -> f (t c d)
-bimapM f g = getSequential . Base.bimapM (Sequential . f) (Sequential . g)
+bimapM f = ala' Sequential . Base.bimapM $ Sequential . f
 
 -- | The `Parallel` version of `Base.traverse`.
 --
 -- @since 0.0.1
 traverse :: (Traversable t, Duoidal f) => (a -> f b) -> t a -> f (t b)
-traverse f = getParallel . Base.traverse (Parallel . f)
+traverse = ala' Parallel Base.traverse
 
 -- | The `Sequential` version of `Data.Traversable.mapM`.
 --
 -- @since 0.0.1
 mapM :: (Traversable t, Duoidal f) => (a -> f b) -> t a -> f (t b)
-mapM f = getSequential . Base.traverse (Sequential . f)
+mapM = ala' Sequential Base.mapM
 
 -- | The `Parallel` version of `Base.traverse_`.
 --
 -- @since 0.0.1
 traverse_ :: (Foldable t, Duoidal f) => (a -> f b) -> t a -> f ()
-traverse_ f = getParallel . Base.traverse_ (Parallel . f)
+traverse_ = ala' Parallel Base.traverse_
 
 -- | The `Sequential` version of `Data.Foldable.mapM_`.
 --
 -- @since 0.0.1
 mapM_ :: (Foldable t, Duoidal f) => (a -> f b) -> t a -> f ()
-mapM_ f = getSequential . Base.traverse_ (Sequential . f)
+mapM_ = ala' Sequential Base.mapM_
 
 -- | The `Parallel` version of `Base.filterM`.
 --
@@ -532,7 +546,7 @@ mapM_ f = getSequential . Base.traverse_ (Sequential . f)
 --
 -- @since 99999
 filterM :: (Duoidal m) => (a -> m Bool) -> [a] -> m [a]
-filterM f = getParallel . Base.filterM (Parallel . f)
+filterM = ala' Parallel Base.filterM
 
 -- | The `Sequential` version of `Base.filterM`.
 --
@@ -544,91 +558,98 @@ filterM f = getParallel . Base.filterM (Parallel . f)
 --
 -- @since 99999
 filterM' :: (Duoidal m) => (a -> m Bool) -> [a] -> m [a]
-filterM' f = getSequential . Base.filterM (Sequential . f)
+filterM' = ala' Sequential Base.filterM
+
+-- These mirror their non-@for@ counterparts, which HLint would rather they
+-- were written in terms of.
+{- HLINT ignore for "Use traverse" -}
+{- HLINT ignore forM "Use traverse" -}
+{- HLINT ignore for_ "Use traverse_" -}
+{- HLINT ignore forM_ "Use traverse_" -}
 
 -- | The `Parallel` version of `Base.for`.
 --
 -- @since 0.0.1
 for :: (Traversable t, Duoidal f) => t a -> (a -> f b) -> f (t b)
-for a f = getParallel . Base.for a $ Parallel . f
+for = flip . ala' Parallel $ flip Base.for
 
 -- | The `Sequential` version of `Data.Traversable.forM`.
 --
 -- @since 0.0.1
 forM :: (Traversable t, Duoidal f) => t a -> (a -> f b) -> f (t b)
-forM a f = getSequential . Base.for a $ Sequential . f
+forM = flip . ala' Sequential $ flip Base.for
 
 -- | The `Parallel` version of `Base.for_`.
 --
 -- @since 0.0.1
 for_ :: (Foldable t, Duoidal f) => t a -> (a -> f b) -> f ()
-for_ a f = getParallel . Base.for_ a $ Parallel . f
+for_ = flip . ala' Parallel $ flip Base.for_
 
 -- | The `Sequential` version of `Data.Foldable.forM_`.
 --
 -- @since 0.0.1
 forM_ :: (Foldable t, Duoidal f) => t a -> (a -> f b) -> f ()
-forM_ a f = getSequential . Base.for_ a $ Sequential . f
+forM_ = flip . ala' Sequential $ flip Base.for_
 
 -- | The `Parallel` version of `Data.Traversable.sequenceA`.
 --
 -- @since 0.0.1
 sequenceA :: (Traversable t, Duoidal f) => t (f a) -> f (t a)
-sequenceA = getParallel . Base.traverse Parallel
+sequenceA = ala Parallel Base.traverse
 
 -- | The `Sequential` version of `Data.Traversable.sequence`.
 --
 -- @since 0.0.1
 sequence :: (Traversable t, Duoidal f) => t (f a) -> f (t a)
-sequence = getSequential . Base.traverse Sequential
+sequence = ala Sequential Base.traverse
 
 -- | The `Parallel` version of `Data.Foldable.sequenceA_`.
 --
 -- @since 0.0.1
 sequenceA_ :: (Foldable t, Duoidal f) => t (f a) -> f ()
-sequenceA_ = getParallel . Base.traverse_ Parallel
+sequenceA_ = ala Parallel Base.traverse_
 
 -- | The `Sequential` version of `Data.Foldable.sequence_`.
 --
 -- @since 0.0.1
 sequence_ :: (Foldable t, Duoidal f) => t (f a) -> f ()
-sequence_ = getSequential . Base.traverse_ Sequential
+sequence_ = ala Sequential Base.traverse_
 
 -- | The `Parallel` version of `Base.forever`.
 --
 -- @since 0.0.1
 forever :: (Duoidal f) => f a -> f b
-forever = getParallel . Base.forever . Parallel
+forever = under Parallel Base.forever
 
 -- | The `Sequential` version of `Base.forever`.
 --
 -- @since 0.0.1
 forever' :: (Duoidal f) => f a -> f b
-forever' = getSequential . Base.forever . Sequential
+forever' = under Sequential Base.forever
 
 -- | The `Parallel` version of `Base.unless`.
 --
 -- @since 0.0.1
 unless :: (Duoidal f) => Bool -> f () -> f ()
-unless b = getParallel . Base.unless b . Parallel
+unless = under Parallel . Base.unless
 
 -- | The `Sequential` version of `Base.unless`.
 --
 -- @since 0.0.1
 unless' :: (Duoidal f) => Bool -> f () -> f ()
-unless' b = getSequential . Base.unless b . Sequential
+unless' = under Sequential . Base.unless
 
 -- | The `Parallel` version of `Base.when`.
 --
 -- @since 0.0.1
 when :: (Duoidal f) => Bool -> f () -> f ()
-when b = getParallel . Base.when b . Parallel
+when = under Parallel . Base.when
 
 -- | The `Sequential` version of `Base.when`.
 --
 -- @since 0.0.1
 when' :: (Duoidal f) => Bool -> f () -> f ()
-when' b = getSequential . Base.when b . Sequential
+when' = under Sequential . Base.when
 
 -- | The `Sequential` `Monad` version of `Base.join`.
 --
@@ -652,7 +673,7 @@ mfix f = getSequential . Base.mfix $ Sequential . f
 --
 -- @since 0.0.1
 (>>=) :: (Duoidal f) => f a -> (a -> f b) -> f b
-a >>= f = getSequential (Sequential a Base.>>= Sequential . f)
+a >>= f = getSequential $ Sequential a Base.>>= Sequential . f
 
 infixr 1 >>=
 
@@ -660,7 +681,7 @@ infixr 1 >>=
 --
 -- @since 0.0.1
 (=<<) :: (Duoidal f) => (a -> f b) -> f a -> f b
-f =<< a = getSequential (Sequential . f Base.=<< Sequential a)
+(=<<) f = under Sequential (Sequential . f Base.=<<)
 
 infixr 1 =<<
 
@@ -668,7 +689,7 @@ infixr 1 =<<
 --
 -- @since 0.0.1
 (>=>) :: (Duoidal f) => (a -> f b) -> (b -> f c) -> a -> f c
-f >=> g = getSequential . (Sequential . f Base.>=> Sequential . g)
+(>=>) f = ala' Sequential (Sequential . f Base.>=>)
 
 infixr 1 >=>
 
@@ -676,7 +697,7 @@ infixr 1 >=>
 --
 -- @since 0.0.1
 (<=<) :: (Duoidal f) => (b -> f c) -> (a -> f b) -> a -> f c
-f <=< g = getSequential . (Sequential . f Base.<=< Sequential . g)
+(<=<) f = ala' Sequential (Sequential . f Base.<=<)
 
 infixr 1 <=<
 
@@ -728,7 +749,7 @@ sequentialLiftA2 f (Sequential a) = Sequential . Base.liftA2 f a . getSequential
 -- @since 0.1.0
 sequentialAp ::
   (Monad f) => Sequential f (a -> b) -> Sequential f a -> Sequential f b
-sequentialAp (Sequential f) = Sequential . Base.ap f . getSequential
+sequentialAp = over Sequential . Base.ap . getSequential
 
 -- | `Base.>>=` for a `Sequential` `Monad`, from the underlying `Monad`.
 --
@@ -761,7 +782,7 @@ commutativeAp ::
   Parallel f (a -> b) ->
   Parallel f a ->
   Parallel f b
-commutativeAp (Parallel f) = Parallel . Base.ap f . getParallel
+commutativeAp = over Parallel . Base.ap . getParallel
 
 -- |
 --
@@ -804,22 +825,17 @@ instance (Eq1 f, Monad f) => LaxOrd1 (Commutative f)
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Complex) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Complex) instance Applicative (Parallel Complex)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Complex) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Complex) instance Applicative (Sequential Complex)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Complex) where
-  (>>=) = sequentialBind
+deriving via (Commutative Complex) instance Monad (Sequential Complex)
 
 -- | @since 99999
 instance MonadFix (Sequential Complex) where
@@ -838,22 +854,17 @@ instance LaxOrd1 Complex
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Down) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Down) instance Applicative (Parallel Down)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Down) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Down) instance Applicative (Sequential Down)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Down) where
-  (>>=) = sequentialBind
+deriving via (Commutative Down) instance Monad (Sequential Down)
 
 -- | @since 99999
 instance MonadFix (Sequential Down) where
@@ -872,22 +883,17 @@ instance LaxOrd1 Down
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Dual) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Dual) instance Applicative (Parallel Dual)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Dual) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Dual) instance Applicative (Sequential Dual)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Dual) where
-  (>>=) = sequentialBind
+deriving via (Commutative Dual) instance Monad (Sequential Dual)
 
 -- | @since 99999
 instance MonadFix (Sequential Dual) where
@@ -908,22 +914,23 @@ instance LaxOrd1 Dual where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Monoid.First) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via
+  (Commutative Monoid.First)
+  instance
+    Applicative (Parallel Monoid.First)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Monoid.First) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via
+  (Commutative Monoid.First)
+  instance
+    Applicative (Sequential Monoid.First)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Monoid.First) where
-  (>>=) = sequentialBind
+deriving via (Commutative Monoid.First) instance Monad (Sequential Monoid.First)
 
 -- | @since 99999
 instance MonadFix (Sequential Monoid.First) where
@@ -944,22 +951,26 @@ instance LaxOrd1 Monoid.First where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Semigroup.First) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via
+  (Commutative Semigroup.First)
+  instance
+    Applicative (Parallel Semigroup.First)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Semigroup.First) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via
+  (Commutative Semigroup.First)
+  instance
+    Applicative (Sequential Semigroup.First)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Semigroup.First) where
-  (>>=) = sequentialBind
+deriving via
+  (Commutative Semigroup.First)
+  instance
+    Monad (Sequential Semigroup.First)
 
 -- | @since 99999
 instance MonadFix (Sequential Semigroup.First) where
@@ -980,22 +991,17 @@ instance LaxOrd1 Semigroup.First where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Identity) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Identity) instance Applicative (Parallel Identity)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Identity) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Identity) instance Applicative (Sequential Identity)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Identity) where
-  (>>=) = sequentialBind
+deriving via (Commutative Identity) instance Monad (Sequential Identity)
 
 -- | @since 99999
 instance MonadFix (Sequential Identity) where
@@ -1014,22 +1020,23 @@ instance LaxOrd1 Identity
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Monoid.Last) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via
+  (Commutative Monoid.Last)
+  instance
+    Applicative (Parallel Monoid.Last)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Monoid.Last) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via
+  (Commutative Monoid.Last)
+  instance
+    Applicative (Sequential Monoid.Last)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Monoid.Last) where
-  (>>=) = sequentialBind
+deriving via (Commutative Monoid.Last) instance Monad (Sequential Monoid.Last)
 
 -- | @since 99999
 instance MonadFix (Sequential Monoid.Last) where
@@ -1050,22 +1057,26 @@ instance LaxOrd1 Monoid.Last where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Semigroup.Last) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via
+  (Commutative Semigroup.Last)
+  instance
+    Applicative (Parallel Semigroup.Last)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Semigroup.Last) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via
+  (Commutative Semigroup.Last)
+  instance
+    Applicative (Sequential Semigroup.Last)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Semigroup.Last) where
-  (>>=) = sequentialBind
+deriving via
+  (Commutative Semigroup.Last)
+  instance
+    Monad (Sequential Semigroup.Last)
 
 -- | @since 99999
 instance MonadFix (Sequential Semigroup.Last) where
@@ -1086,22 +1097,17 @@ instance LaxOrd1 Semigroup.Last where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Max) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Max) instance Applicative (Parallel Max)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Max) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Max) instance Applicative (Sequential Max)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Max) where
-  (>>=) = sequentialBind
+deriving via (Commutative Max) instance Monad (Sequential Max)
 
 -- | @since 99999
 instance MonadFix (Sequential Max) where
@@ -1122,22 +1128,17 @@ instance LaxOrd1 Max where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Maybe) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Maybe) instance Applicative (Parallel Maybe)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Maybe) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Maybe) instance Applicative (Sequential Maybe)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Maybe) where
-  (>>=) = sequentialBind
+deriving via (Commutative Maybe) instance Monad (Sequential Maybe)
 
 -- | @since 99999
 instance MonadFix (Sequential Maybe) where
@@ -1160,22 +1161,17 @@ instance LaxOrd1 Maybe
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Min) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Min) instance Applicative (Parallel Min)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Min) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Min) instance Applicative (Sequential Min)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Min) where
-  (>>=) = sequentialBind
+deriving via (Commutative Min) instance Monad (Sequential Min)
 
 -- | @since 99999
 instance MonadFix (Sequential Min) where
@@ -1196,22 +1192,26 @@ instance LaxOrd1 Min where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Monoid.Product) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via
+  (Commutative Monoid.Product)
+  instance
+    Applicative (Parallel Monoid.Product)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Monoid.Product) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via
+  (Commutative Monoid.Product)
+  instance
+    Applicative (Sequential Monoid.Product)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Monoid.Product) where
-  (>>=) = sequentialBind
+deriving via
+  (Commutative Monoid.Product)
+  instance
+    Monad (Sequential Monoid.Product)
 
 -- | @since 99999
 instance MonadFix (Sequential Monoid.Product) where
@@ -1232,22 +1232,17 @@ instance LaxOrd1 Monoid.Product where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Proxy) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Proxy) instance Applicative (Parallel Proxy)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Proxy) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Proxy) instance Applicative (Sequential Proxy)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Proxy) where
-  (>>=) = sequentialBind
+deriving via (Commutative Proxy) instance Monad (Sequential Proxy)
 
 -- | @base@ has no @`MonadFix` `Proxy`@, but there is nothing to tie.
 --
@@ -1275,22 +1270,17 @@ instance LaxOrd1 Proxy
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Solo) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Solo) instance Applicative (Parallel Solo)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Solo) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Solo) instance Applicative (Sequential Solo)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Solo) where
-  (>>=) = sequentialBind
+deriving via (Commutative Solo) instance Monad (Sequential Solo)
 
 -- | @since 99999
 instance MonadFix (Sequential Solo) where
@@ -1309,22 +1299,17 @@ instance LaxOrd1 Solo
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel Sum) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative Sum) instance Applicative (Parallel Sum)
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential Sum) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative Sum) instance Applicative (Sequential Sum)
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential Sum) where
-  (>>=) = sequentialBind
+deriving via (Commutative Sum) instance Monad (Sequential Sum)
 
 -- | @since 99999
 instance MonadFix (Sequential Sum) where
@@ -1345,22 +1330,17 @@ instance LaxOrd1 Sum where
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Parallel ((->) r)) where
-  pure = normalPure
-  (<*>) = commutativeAp
+deriving via (Commutative ((->) r)) instance Applicative (Parallel ((->) r))
 
 -- |
 --
 -- @since 0.1.0
-instance Applicative (Sequential ((->) r)) where
-  pure = sequentialPure
-  (<*>) = sequentialAp
+deriving via (Commutative ((->) r)) instance Applicative (Sequential ((->) r))
 
 -- |
 --
 -- @since 0.1.0
-instance Monad (Sequential ((->) r)) where
-  (>>=) = sequentialBind
+deriving via (Commutative ((->) r)) instance Monad (Sequential ((->) r))
 
 -- | @since 99999
 instance MonadFix (Sequential ((->) r)) where

@@ -165,6 +165,8 @@ common defaults
 
 library
   import: defaults
+  build-depends:
+    newtype ^>= {0.2.2},
   hs-source-dirs:
     src
   exposed-modules:

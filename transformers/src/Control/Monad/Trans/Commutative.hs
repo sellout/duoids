@@ -81,6 +81,7 @@ import safe "duoids" Control.Monad.Commutative
   ( Commutative (Commutative),
     getCommutative,
   )
+import "newtype" Control.Newtype (Newtype, over)
 import safe "transformers" Control.Monad.Trans.Class (MonadTrans)
 import safe "transformers" Control.Monad.Trans.Class qualified as MonadTrans
 import safe "this" Control.Duoidal.Trans.Class
@@ -296,13 +297,16 @@ instance (Show1 (t m)) => Show1 (CommutativeT t m) where
         . showChar '}'
 
 -- | @since 99999
+instance Newtype (CommutativeT t m a) (t m a)
+
+-- | @since 99999
 instance (DistributiveT t) => DistributiveT (CommutativeT t) where
   tdistribute = CommutativeT . tdistribute . fmap getCommutativeT
 
 -- | @since 99999
 instance (MonadT t) => MonadT (CommutativeT t) where
   tlift = CommutativeT . tlift
-  tembed f = CommutativeT . tembed (getCommutativeT . f) . getCommutativeT
+  tembed f = over CommutativeT $ tembed (getCommutativeT . f)
 
 -- | @since 99999
 instance (TraversableT t) => TraversableT (CommutativeT t) where
