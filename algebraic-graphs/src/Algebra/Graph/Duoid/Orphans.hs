@@ -30,6 +30,7 @@ import "algebraic-graphs" Algebra.Graph.Relation.Reflexive (ReflexiveRelation)
 import "algebraic-graphs" Algebra.Graph.Relation.Symmetric qualified as Symmetric
 import "algebraic-graphs" Algebra.Graph.Relation.Transitive (TransitiveRelation)
 import safe "base" Data.Eq (Eq)
+import safe "base" Data.Function (flip)
 import safe "base" Data.Monoid (Monoid, mempty)
 import safe "base" Data.Ord (Ord)
 import safe "base" Data.Semigroup
@@ -41,6 +42,7 @@ import safe "base" Data.Semigroup
   )
 import safe "duoids" Data.Duoid (LaxOrd, Par, Seq)
 import safe "duoids" Data.Duoid qualified as Duoid (Normal)
+import safe "duoids" Data.Semigroup.Green qualified as Green
 import safe "duoids" Data.Semigroup.Higman qualified as Higman
 import safe "this" Algebra.Graph.Duoid
   ( parEmptyGraph,
@@ -94,6 +96,13 @@ instance LaxOrd AdjacencyIntMap
 instance Higman.PreOrd AdjacencyIntMap where
   divides = AdjacencyIntMap.isSubgraphOf
 
+-- | The reversed subgraph order: since `Algebra.Graph.Class.overlay` is
+--   idempotent and commutative, a graph’s factors are its subgraphs.
+--
+-- @since 99999
+instance Green.IdealOrd AdjacencyIntMap where
+  hasFactor = flip AdjacencyIntMap.isSubgraphOf
+
 -- unlabeled adjacency map
 
 -- |
@@ -138,6 +147,13 @@ instance (Ord a) => LaxOrd (Unlabeled.AdjacencyMap a)
 -- @since 99999
 instance (Ord a) => Higman.PreOrd (Unlabeled.AdjacencyMap a) where
   divides = AdjacencyMap.isSubgraphOf
+
+-- | The reversed subgraph order: since `Algebra.Graph.Class.overlay` is
+--   idempotent and commutative, a graph’s factors are its subgraphs.
+--
+-- @since 99999
+instance (Ord a) => Green.IdealOrd (Unlabeled.AdjacencyMap a) where
+  hasFactor = flip AdjacencyMap.isSubgraphOf
 
 -- relation
 
@@ -184,6 +200,13 @@ instance (Ord a) => LaxOrd (Relation a)
 instance (Ord a) => Higman.PreOrd (Relation a) where
   divides = Relation.isSubgraphOf
 
+-- | The reversed subgraph order: since `Algebra.Graph.Class.overlay` is
+--   idempotent and commutative, a graph’s factors are its subgraphs.
+--
+-- @since 99999
+instance (Ord a) => Green.IdealOrd (Relation a) where
+  hasFactor = flip Relation.isSubgraphOf
+
 -- symmetric relation
 
 -- |
@@ -229,6 +252,13 @@ instance (Ord a) => LaxOrd (Symmetric.Relation a)
 instance (Ord a) => Higman.PreOrd (Symmetric.Relation a) where
   divides = Symmetric.isSubgraphOf
 
+-- | The reversed subgraph order: since `Algebra.Graph.Class.overlay` is
+--   idempotent and commutative, a graph’s factors are its subgraphs.
+--
+-- @since 99999
+instance (Ord a) => Green.IdealOrd (Symmetric.Relation a) where
+  hasFactor = flip Symmetric.isSubgraphOf
+
 -- unlabeled graph
 
 -- |
@@ -273,6 +303,13 @@ instance (Ord a) => LaxOrd (Unlabeled.Graph a)
 -- @since 99999
 instance (Ord a) => Higman.PreOrd (Unlabeled.Graph a) where
   divides = Graph.isSubgraphOf
+
+-- | The reversed subgraph order: since `Algebra.Graph.Class.overlay` is
+--   idempotent and commutative, a graph’s factors are its subgraphs.
+--
+-- @since 99999
+instance (Ord a) => Green.IdealOrd (Unlabeled.Graph a) where
+  hasFactor = flip Graph.isSubgraphOf
 
 -- transitive relation
 
@@ -477,6 +514,16 @@ instance
   where
   divides = LabeledAdjacencyMap.isSubgraphOf
 
+-- | The reversed subgraph order: since `Algebra.Graph.Class.overlay` is
+--   idempotent and commutative, a graph’s factors are its subgraphs.
+--
+-- @since 99999
+instance
+  (Dioid e, Eq e, Ord a) =>
+  Green.IdealOrd (Labeled.AdjacencyMap e a)
+  where
+  hasFactor = flip LabeledAdjacencyMap.isSubgraphOf
+
 -- labeled graph
 
 -- |
@@ -521,3 +568,10 @@ instance (Dioid e, Eq e, Ord a) => LaxOrd (Labeled.Graph e a)
 -- @since 99999
 instance (Dioid e, Eq e, Ord a) => Higman.PreOrd (Labeled.Graph e a) where
   divides = LabeledGraph.isSubgraphOf
+
+-- | The reversed subgraph order: since `Algebra.Graph.Class.overlay` is
+--   idempotent and commutative, a graph’s factors are its subgraphs.
+--
+-- @since 99999
+instance (Dioid e, Eq e, Ord a) => Green.IdealOrd (Labeled.Graph e a) where
+  hasFactor = flip LabeledGraph.isSubgraphOf

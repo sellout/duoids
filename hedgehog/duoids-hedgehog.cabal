@@ -173,6 +173,7 @@ library
     Test.Duoid
     Test.Duoidal
     Test.Gen
+    Test.Semigroup.Green
     Test.Semigroup.Higman
 
 test-suite laws
