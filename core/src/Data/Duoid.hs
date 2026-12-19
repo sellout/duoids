@@ -73,7 +73,8 @@ import "base" Numeric.Natural (Natural)
 import "base" Text.Read (Read)
 import "base" Text.Show (Show)
 import "this" Data.Monoid.Commutative (Comm (Comm))
-import "base" Prelude (Bounded, Integral, Num, maxBound, minBound, (+))
+import "this" Numeric.Unsigned (UnsignedIntegral)
+import "base" Prelude (Bounded, Num, maxBound, minBound, (+))
 
 -- $setup
 -- >>> import "base" Data.Ord ((<=))
@@ -252,14 +253,22 @@ instance (Monoid a) => Normal (Comm a)
 -- | Maximum.
 --
 -- @since 0.0.1
-instance {-# OVERLAPPABLE #-} (Bounded a, Integral a) => Semigroup (Par a) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Semigroup (Par a)
+  where
   Par x <> Par y = Par $ max x y
   stimes = stimesIdempotentMonoid
 
 -- | Maximum.
 --
 -- @since 0.0.1
-instance {-# OVERLAPPABLE #-} (Bounded a, Integral a) => Monoid (Par a) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Monoid (Par a)
+  where
   mempty = Par minBound
 
 -- | Addition that stops at `maxBound`. It’s only correct for unsigned types,
@@ -272,197 +281,26 @@ saturatingAdd x y =
 
 -- | Saturating addition.
 --
--- @since 0.0.1
-instance Semigroup (Seq Word) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
+-- >>> getSeq $ Seq (200 :: Word8) <> Seq 100
+-- 255
 --
 -- @since 0.0.1
-instance Monoid (Seq Word) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word8) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Semigroup (Seq a)
+  where
   Seq x <> Seq y = Seq $ saturatingAdd x y
   stimes = stimesMonoid
 
 -- | Saturating addition.
 --
 -- @since 0.0.1
-instance Monoid (Seq Word8) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word16) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Monoid (Seq Word16) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word32) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Monoid (Seq Word32) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word64) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Monoid (Seq Word64) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CBool) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CBool) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CSize) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CSize) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUChar) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUChar) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUInt) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUInt) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUIntMax) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUIntMax) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUIntPtr) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUIntPtr) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CULLong) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CULLong) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CULong) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CULong) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUShort) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUShort) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq WordPtr) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq WordPtr) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Monoid (Seq a)
+  where
   mempty = Seq 0
 
 -- | Maximum.

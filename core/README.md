@@ -24,9 +24,7 @@ What you need to define are
 - `Applicative (Parallel _)` and `Monad (Sequential _)` to get `Duoidal _`
 - for a normal duoid, you also need to define `Normal _` (which is an empty class)
 
-Don’t define a `Par` instance without a `Seq` instance (or `Parallel` without `Sequential`) or vice versa. They should exist as pairs, because they’re only meaningful relative to their counterpart.[^1]
-
-[^1]: There’s one exception to this in `duoids` itself. There’s a `(Bounded a, Integral a) => Monoid (Par a)` (using `max`), but the corresponding `Seq` instances are defined per-type. This is because this pattern is common, but not universal. I’m still undecided if this is better than writing out all the `Par` instances.
+Don’t define a `Par` instance without a `Seq` instance (or `Parallel` without `Sequential`) or vice versa. They should exist as pairs, because they’re only meaningful relative to their counterpart.
 
 ### licensing
 
