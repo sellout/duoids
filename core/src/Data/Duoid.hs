@@ -3,9 +3,15 @@
 {-# LANGUAGE UndecidableInstances #-}
 {-# OPTIONS_GHC -fplugin-opt=NoRecursion:ignore-methods:sconcat #-}
 #if MIN_VERSION_base(4, 20, 0)
--- Since base 4.20, `Foreign.C.Types` re-exports @ghc-internal@ without a Safe
--- Haskell pragma, so it’s only inferred safe.
+-- Since base 4.20, `Foreign.C.Types` and `System.Posix.Types` re-export
+-- @ghc-internal@ without a Safe Haskell pragma, so they’re only inferred
+-- safe.
 {-# OPTIONS_GHC -Wno-inferred-safe-imports #-}
+#endif
+#if MIN_VERSION_GLASGOW_HASKELL(9, 14, 1, 0)
+-- Starting with GHC 9.14, `UnsignedIntegral` on the POSIX types is seen as
+-- redundant.
+{-# OPTIONS_GHC -Wno-redundant-constraints #-}
 #endif
 
 -- |
@@ -35,6 +41,10 @@ module Data.Duoid
     sfoldMap,
   )
 where
+
+-- Defines the @HTYPE_@ macros that @base@ uses to decide which POSIX types
+-- exist.
+#include "HsBaseConfig.h"
 
 import "base" Control.Applicative (liftA2)
 import "base" Control.Category ((.))
@@ -70,10 +80,12 @@ import "base" Foreign.C.Types
 import "base" Foreign.Ptr (WordPtr)
 import "base" GHC.Real (infinity)
 import "base" Numeric.Natural (Natural)
+import "base" System.Posix.Types qualified as Posix
 import "base" Text.Read (Read)
 import "base" Text.Show (Show)
 import "this" Data.Monoid.Commutative (Comm (Comm))
-import "base" Prelude (Bounded, Integral, Num, maxBound, minBound, (+))
+import "this" Numeric.Unsigned (UnsignedIntegral)
+import "base" Prelude (Bounded, Num, maxBound, minBound, (+))
 
 -- $setup
 -- >>> import "base" Data.Ord ((<=))
@@ -252,14 +264,22 @@ instance (Monoid a) => Normal (Comm a)
 -- | Maximum.
 --
 -- @since 0.0.1
-instance {-# OVERLAPPABLE #-} (Bounded a, Integral a) => Semigroup (Par a) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Semigroup (Par a)
+  where
   Par x <> Par y = Par $ max x y
   stimes = stimesIdempotentMonoid
 
 -- | Maximum.
 --
 -- @since 0.0.1
-instance {-# OVERLAPPABLE #-} (Bounded a, Integral a) => Monoid (Par a) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Monoid (Par a)
+  where
   mempty = Par minBound
 
 -- | Addition that stops at `maxBound`. It’s only correct for unsigned types,
@@ -272,197 +292,26 @@ saturatingAdd x y =
 
 -- | Saturating addition.
 --
--- @since 0.0.1
-instance Semigroup (Seq Word) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
+-- >>> getSeq $ Seq (200 :: Word8) <> Seq 100
+-- 255
 --
 -- @since 0.0.1
-instance Monoid (Seq Word) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word8) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Semigroup (Seq a)
+  where
   Seq x <> Seq y = Seq $ saturatingAdd x y
   stimes = stimesMonoid
 
 -- | Saturating addition.
 --
 -- @since 0.0.1
-instance Monoid (Seq Word8) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word16) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Monoid (Seq Word16) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word32) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Monoid (Seq Word32) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Semigroup (Seq Word64) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 0.0.1
-instance Monoid (Seq Word64) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CBool) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CBool) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CSize) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CSize) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUChar) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUChar) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUInt) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUInt) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUIntMax) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUIntMax) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUIntPtr) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUIntPtr) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CULLong) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CULLong) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CULong) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CULong) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq CUShort) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq CUShort) where
-  mempty = Seq 0
-
--- | Saturating addition.
---
--- @since 99999
-instance Semigroup (Seq WordPtr) where
-  Seq x <> Seq y = Seq $ saturatingAdd x y
-  stimes = stimesMonoid
-
--- | Saturating addition.
---
--- @since 99999
-instance Monoid (Seq WordPtr) where
+instance
+  {-# OVERLAPPABLE #-}
+  (Bounded a, UnsignedIntegral a) =>
+  Monoid (Seq a)
+  where
   mempty = Seq 0
 
 -- | Maximum.
@@ -747,6 +596,191 @@ instance Normal WordPtr
 --
 -- @since 99999
 instance LaxOrd WordPtr
+
+-- Each POSIX type exists only where @base@ defines its @HTYPE_@ macro, so these
+-- instances are conditional on it. And these instances can only exist if the
+-- POSIX type happens to be unsigned on this particular platform, so the
+-- constraints aren’t redundant.
+
+#if defined(HTYPE_CLOCKID_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CClockId) => Normal Posix.CClockId
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CClockId) => LaxOrd Posix.CClockId
+#endif
+
+#if defined(HTYPE_DEV_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CDev) => Normal Posix.CDev
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CDev) => LaxOrd Posix.CDev
+#endif
+
+#if defined(HTYPE_FSBLKCNT_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CFsBlkCnt) => Normal Posix.CFsBlkCnt
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CFsBlkCnt) => LaxOrd Posix.CFsBlkCnt
+#endif
+
+#if defined(HTYPE_FSFILCNT_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CFsFilCnt) => Normal Posix.CFsFilCnt
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CFsFilCnt) => LaxOrd Posix.CFsFilCnt
+#endif
+
+#if defined(HTYPE_GID_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CGid) => Normal Posix.CGid
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CGid) => LaxOrd Posix.CGid
+#endif
+
+#if defined(HTYPE_ID_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CId) => Normal Posix.CId
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CId) => LaxOrd Posix.CId
+#endif
+
+#if defined(HTYPE_INO_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CIno) => Normal Posix.CIno
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CIno) => LaxOrd Posix.CIno
+#endif
+
+#if defined(HTYPE_KEY_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CKey) => Normal Posix.CKey
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CKey) => LaxOrd Posix.CKey
+#endif
+
+#if defined(HTYPE_MODE_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CMode) => Normal Posix.CMode
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CMode) => LaxOrd Posix.CMode
+#endif
+
+#if defined(HTYPE_NFDS_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CNfds) => Normal Posix.CNfds
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CNfds) => LaxOrd Posix.CNfds
+#endif
+
+#if defined(HTYPE_NLINK_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CNlink) => Normal Posix.CNlink
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CNlink) => LaxOrd Posix.CNlink
+#endif
+
+#if defined(HTYPE_RLIM_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CRLim) => Normal Posix.CRLim
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CRLim) => LaxOrd Posix.CRLim
+#endif
+
+#if defined(HTYPE_SOCKLEN_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CSocklen) => Normal Posix.CSocklen
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CSocklen) => LaxOrd Posix.CSocklen
+#endif
+
+#if defined(HTYPE_TCFLAG_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CTcflag) => Normal Posix.CTcflag
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CTcflag) => LaxOrd Posix.CTcflag
+#endif
+
+#if defined(HTYPE_UID_T)
+-- | This is the max-plus duoid.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CUid) => Normal Posix.CUid
+
+-- | The numeric order.
+--
+-- @since 99999
+instance (UnsignedIntegral Posix.CUid) => LaxOrd Posix.CUid
+#endif
 
 -- tuples
 

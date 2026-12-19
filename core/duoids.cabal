@@ -177,6 +177,7 @@ library
     Data.Duoid.Laws
     Data.Monoid.Commutative
     Data.Semigroup.Higman
+    Numeric.Unsigned
   other-modules:
     Control.Duoidal.Async
 
