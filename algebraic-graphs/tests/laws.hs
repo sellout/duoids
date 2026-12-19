@@ -36,6 +36,7 @@ import safe "base" Data.Monoid (Any)
 import safe "base" Data.Word (Word8)
 import safe "base" System.IO (IO)
 import safe "duoids-hedgehog" Test.Duoid qualified as Duoid
+import safe "duoids-hedgehog" Test.Semigroup.Green qualified as Green
 import safe "duoids-hedgehog" Test.Semigroup.Higman qualified as Higman
 import "hedgehog" Hedgehog qualified
 import "hedgehog" Hedgehog.Gen qualified as Gen
@@ -99,5 +100,17 @@ main =
         Higman.validate @(Labelled.AdjacencyMap Any Word8) . genAs . Gen.word8 $
           Range.constant 0 2,
         Higman.validate @(Labelled.Graph Any Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Green.validate @(Graph Word8) . genGraph . Gen.word8 $ Range.constant 0 2,
+        Green.validate @AdjacencyIntMap . genAs . Gen.int $ Range.constant 0 2,
+        Green.validate @(AdjacencyMap Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Green.validate @(Relation Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Green.validate @(Symmetric.Relation Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Green.validate @(Labelled.AdjacencyMap Any Word8) . genAs . Gen.word8 $
+          Range.constant 0 2,
+        Green.validate @(Labelled.Graph Any Word8) . genAs . Gen.word8 $
           Range.constant 0 2
       ]

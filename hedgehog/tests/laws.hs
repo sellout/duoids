@@ -48,6 +48,7 @@ import safe "duoids" Data.Monoid.Commutative (Comm (Comm))
 import safe "duoids-hedgehog" Test.Duoid qualified as Duoid
 import safe "duoids-hedgehog" Test.Duoidal qualified as Duoidal
 import safe "duoids-hedgehog" Test.Gen qualified as TestGen
+import safe "duoids-hedgehog" Test.Semigroup.Green qualified as Green
 import safe "duoids-hedgehog" Test.Semigroup.Higman qualified as Higman
 import "hedgehog" Hedgehog qualified
 import "hedgehog" Hedgehog.Gen qualified as Gen
@@ -269,6 +270,41 @@ main =
             <*> (Monoid.Sum <$> genSmallNatural)
             <*> (Monoid.Any <$> Gen.bool),
         Higman.validate $
+          (,,,)
+            <$> genString
+            <*> (Monoid.Sum <$> genSmallNatural)
+            <*> (Monoid.Any <$> Gen.bool)
+            <*> (Semigroup.Max <$> genSmallNatural),
+        Green.validate genString,
+        Green.validate . Gen.nonEmpty (Range.constant 1 2) $ Gen.element "ab",
+        Green.validate $ pure (),
+        Green.validate $ Monoid.Sum <$> genSmallNatural,
+        Green.validate $ Semigroup.Max <$> genSmallNatural,
+        Green.validate $ Semigroup.Min <$> genSmallNatural,
+        Green.validate $ Monoid.Product <$> genSmallNatural,
+        Green.validate $
+          Monoid.Product <$> Gen.integral @_ @Integer (Range.constant (-12) 12),
+        Green.validate $
+          Monoid.Sum <$> Gen.integral @_ @Integer (Range.constant (-12) 12),
+        Green.validate $ Monoid.Any <$> Gen.bool,
+        Green.validate $ Monoid.All <$> Gen.bool,
+        Green.validate $ Gen.enumBounded @_ @Ordering,
+        Green.validate $ Gen.maybe genString,
+        Green.validate $ Semigroup.First <$> genSmallNatural,
+        Green.validate $ Semigroup.Last <$> genSmallNatural,
+        Green.validate $ Monoid.First <$> Gen.maybe genSmallNatural,
+        Green.validate $ Monoid.Last <$> Gen.maybe genSmallNatural,
+        Green.validate $ Monoid.Dual <$> genString,
+        Green.validate $ Down <$> genString,
+        Green.validate $ Identity <$> genString,
+        Green.validate $ pure (Proxy :: Proxy Natural),
+        Green.validate $ (,) <$> genString <*> (Monoid.Sum <$> genSmallNatural),
+        Green.validate $
+          (,,)
+            <$> genString
+            <*> (Monoid.Sum <$> genSmallNatural)
+            <*> (Monoid.Any <$> Gen.bool),
+        Green.validate $
           (,,,)
             <$> genString
             <*> (Monoid.Sum <$> genSmallNatural)
