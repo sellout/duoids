@@ -1,12 +1,6 @@
-{-# LANGUAGE CPP #-}
-{-# LANGUAGE Safe #-}
+{-# LANGUAGE Trustworthy #-}
 {-# LANGUAGE UndecidableInstances #-}
 {-# OPTIONS_GHC -fplugin-opt=NoRecursion:ignore-methods:sconcat #-}
-#if MIN_VERSION_base(4, 20, 0)
--- Since base 4.20, `Foreign.C.Types` re-exports @ghc-internal@ without a Safe
--- Haskell pragma, so it’s only inferred safe.
-{-# OPTIONS_GHC -Wno-inferred-safe-imports #-}
-#endif
 
 -- |
 -- Copyright: 2024 Greg Pfeil
@@ -36,27 +30,27 @@ module Data.Duoid
   )
 where
 
-import "base" Control.Applicative (liftA2)
-import "base" Control.Category ((.))
-import "base" Data.Bool (Bool, bool, (&&), (||))
-import "base" Data.Eq (Eq, (/=), (==))
-import "base" Data.Foldable (Foldable, foldMap)
-import "base" Data.Function (const, ($))
-import "base" Data.Functor (Functor)
-import "base" Data.Kind (Constraint, Type)
-import "base" Data.Monoid (Monoid, mempty)
-import "base" Data.Ord (Ord, max, (<), (<=))
-import "base" Data.Ratio (Ratio, Rational)
-import "base" Data.Semigroup
+import safe "base" Control.Applicative (liftA2)
+import safe "base" Control.Category ((.))
+import safe "base" Data.Bool (Bool, bool, (&&), (||))
+import safe "base" Data.Eq (Eq, (/=), (==))
+import safe "base" Data.Foldable (Foldable, foldMap)
+import safe "base" Data.Function (const, ($))
+import safe "base" Data.Functor (Functor)
+import safe "base" Data.Kind (Constraint, Type)
+import safe "base" Data.Monoid (Monoid, mempty)
+import safe "base" Data.Ord (Ord, max, (<), (<=))
+import safe "base" Data.Ratio (Ratio, Rational)
+import safe "base" Data.Semigroup
   ( Semigroup,
     stimes,
     stimesIdempotentMonoid,
     stimesMonoid,
     (<>),
   )
-import "base" Data.Traversable (Traversable)
-import "base" Data.Word (Word, Word16, Word32, Word64, Word8)
-import "base" Foreign.C.Types
+import safe "base" Data.Traversable (Traversable)
+import safe "base" Data.Word (Word, Word16, Word32, Word64, Word8)
+import safe "base" Foreign.C.Types
   ( CBool,
     CSize,
     CUChar,
@@ -67,13 +61,14 @@ import "base" Foreign.C.Types
     CULong,
     CUShort,
   )
-import "base" Foreign.Ptr (WordPtr)
-import "base" GHC.Real (infinity)
-import "base" Numeric.Natural (Natural)
-import "base" Text.Read (Read)
-import "base" Text.Show (Show)
-import "this" Data.Monoid.Commutative (Comm (Comm))
-import "base" Prelude (Bounded, Integral, Num, maxBound, minBound, (+))
+import safe "base" Foreign.Ptr (WordPtr)
+import safe "base" GHC.Real (infinity)
+import safe "base" Numeric.Natural (Natural)
+import safe "base" Text.Read (Read)
+import safe "base" Text.Show (Show)
+import "newtype" Control.Newtype (Newtype, ala, ala', op, under)
+import safe "this" Data.Monoid.Commutative (Comm (Comm))
+import safe "base" Prelude (Bounded, Integral, Num, maxBound, minBound, (+))
 
 -- $setup
 -- >>> import "base" Data.Ord ((<=))
@@ -93,6 +88,8 @@ newtype Par a = Par
   }
   deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
 
+instance Newtype (Par a) a
+
 -- | A wrapper to allow specifying a `Monoid` for the sequential (★) component
 --   of a `Duoid`.
 --
@@ -105,6 +102,8 @@ newtype Seq a = Seq
     getSeq :: a
   }
   deriving stock (Eq, Ord, Read, Show, Functor, Foldable, Traversable)
+
+instance Newtype (Seq a) a
 
 -- | Instances for `Duoid` are automatically coalesced from the respective
 --   @`Monoid` `.` `value Par`@ and @`Monoid` `.` `value Seq`@ instances.
@@ -159,19 +158,19 @@ class (Duoid a) => LaxOrd a where
 --
 -- @since 0.0.1
 pempty :: (Duoid a) => a
-pempty = getPar mempty
+pempty = op Par mempty
 
 -- | The sequential unit of a `Duoid`.
 --
 -- @since 0.0.1
 sempty :: (Duoid a) => a
-sempty = getSeq mempty
+sempty = op Seq mempty
 
 -- | The parallel operation of a `Duoid`.
 --
 -- @since 0.0.1
 (|-|) :: (Duoid a) => a -> a -> a
-x |-| y = getPar (Par x <> Par y)
+(|-|) x = under Par (Par x <>)
 
 -- | The sequential operation of a `Duoid`.
 --
@@ -184,33 +183,33 @@ x |-| y = getPar (Par x <> Par y)
 --
 -- @since 0.0.1
 (>->) :: (Duoid a) => a -> a -> a
-x >-> y = getSeq (Seq x <> Seq y)
+(>->) x = under Seq (Seq x <>)
 
 -- | Combines the elements of a structure with `|-|`.
 --
 -- @since 99999
 pfold :: (Foldable t, Duoid a) => t a -> a
-pfold = getPar . foldMap Par
+pfold = ala Par foldMap
 
 -- | Combines the elements of a structure with `>->`.
 --
 -- @since 99999
 sfold :: (Foldable t, Duoid a) => t a -> a
-sfold = getSeq . foldMap Seq
+sfold = ala Seq foldMap
 
 -- | Maps each element of a structure into a `Duoid`, and combines the results
 --   with `|-|`.
 --
 -- @since 99999
 pfoldMap :: (Foldable t, Duoid d) => (a -> d) -> t a -> d
-pfoldMap f = getPar . foldMap (Par . f)
+pfoldMap = ala' Par foldMap
 
 -- | Maps each element of a structure into a `Duoid`, and combines the results
 --   with `>->`.
 --
 -- @since 99999
 sfoldMap :: (Foldable t, Duoid d) => (a -> d) -> t a -> d
-sfoldMap f = getSeq . foldMap (Seq . f)
+sfoldMap = ala' Seq foldMap
 
 -- |
 --
