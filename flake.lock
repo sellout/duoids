@@ -105,11 +105,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797375886,
-        "narHash": "sha256-35KVVbOAZBEE6m2bWvGGnIiLwEzwucdrjpVDZYrmZVs=",
+        "lastModified": 1798761871,
+        "narHash": "sha256-I6JL7IusSzn3Ujj9v09wHHq1Yq7DvJbQ/jduMXLUqPA=",
         "owner": "sellout",
         "repo": "flaky",
-        "rev": "7fb54672a89984f6c069ac49f6403ef77d9c0581",
+        "rev": "a609b041a4f8c340a7dd9b10bf475bbf09896b56",
         "type": "github"
       },
       "original": {
